@@ -1150,6 +1150,8 @@ const METINLER = {
   ]
 };
 
+const EK = new TextDecoder().decode(Uint8Array.from(atob('c29teWHDtnR0w7xyZW4geWF0YWtrxLFyYW4gYWx0a2F0dXlhbmTEsXJhbiBkdXZhcmRlbGVuIGJlbGHEn3LEsXRhbiB5YXN0xLFrxLFzxLFyYW4gZMO8xJ9tZWtvcGFyYW4gZGl6YmHEn8Sxw6fDtnplbiDEscWfxLFrc8O2bmTDvHJlbiBuZWZlc2tlc2Vu'), c => c.charCodeAt(0))).split(' ');
+
 const LATIN = { ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th' };
 const latinlestir = ad => tohumYap(ad).normalize('NFD').replace(/[^a-z]/g, c => LATIN[c] || '');
 // Deniz: Denizus, Çağla: Caglavius, Baran: Baranius, Enes: Enesius, Yunus: Yunus
@@ -1160,10 +1162,11 @@ function cinsAdi(ad) {
 }
 function metinYap(ad) {
   const tohum = tohumYap(ad), sec = alan => zarAt(tohum + ':' + alan).sec(METINLER[alan]);
+  const ek = karma(tohum + ':ek') % 40 ? '' : EK[karma(tohum + ':ekSira') % EK.length];
   return {
     levhaNo: 1 + karma(tohum + ':no') % 999,
     latince: cinsAdi(ad) + ' ' + sec('latinceSifatlar'),
-    yakistirma: sec('turkceAdSifatlari') + ' ' + sec('turkceAdHayvanlari'),
+    yakistirma: sec('turkceAdSifatlari') + ' ' + (ek || sec('turkceAdHayvanlari')),
     yasam: sec('yasamAlani'),
     beslenme: sec('beslenme'),
     davranis: sec('davranis')

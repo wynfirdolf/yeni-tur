@@ -90,7 +90,8 @@ const DONUK = {
   'Ayşe': 'yilansi b1424cd0a7f7f97d',
   'Ali Rıza': 'canli 727b1d51fcfeddd9',
   'Derya': 'yilansi 5ca1b7927f318e41',   // sarılı yılan, kahverengi kalan
-  'Aytaç': 'yilansi 1d824232db6a35ac'   // sarılı yılan, rengi kayan
+  'Aytaç': 'yilansi 1d824232db6a35ac',   // sarılı yılan, rengi kayan
+  'Pınar': 'kus beaa9ff245404eb2'
 };
 const ozet = ad => {
   const tohum = U.tohumYap(ad), h = U.hayvanCiz(tohum), o = U.olcekCiz(tohum, h, 540, 1000, 220);

@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Adını yaz, adından doğan hayali hayvanı gör.">
 <link rel="icon" href="data:,">
+<meta name="author" content="wynfirdolf">
 <title>Garipgiller</title>
 <style>
 :root {
@@ -19,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--dolap); color: var(--murekkep); font: 18px/1.5 var(--yazi); }
-main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 32px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 h1 { font-size: clamp(44px, 13vw, 70px); line-height: 1; margin: 0 0 16px; font-weight: 700; font-kerning: none; }
 .giris p { margin: 0 0 18px; font-size: 20px; max-width: 26em; }
 label { display: block; font-weight: 700; margin-bottom: 6px; }
@@ -37,6 +38,8 @@ button:not(.ana):hover { background: var(--dolap-acik); }
 .bos { min-height: 300px; border: 2px dashed var(--murekkep); border-radius: 3px; display: grid; place-items: center; padding: 24px; text-align: center; }
 .aksiyon { display: flex; flex-wrap: wrap; gap: 10px; }
 .aksiyon button { flex: 1 1 130px; }
+.imza { padding: 0 16px 20px; text-align: center; font-size: 17px; }
+.imza a { display: inline-block; padding: 10px 4px; color: inherit; }
 @media (max-width: 480px) {
   .levha svg { width: calc(100% + 32px); margin: 0 -16px; }   /* telefonda kenardan kenara: yazı büyür */
 }
@@ -69,6 +72,7 @@ button:not(.ana):hover { background: var(--dolap-acik); }
     <button id="baska" type="button">Başka ad</button>
   </div>
 </main>
+<footer class="imza">Yapan: <a href="https://github.com/wynfirdolf" target="_blank" rel="noopener">github.com/wynfirdolf</a></footer>
 
 <script>
 'use strict';

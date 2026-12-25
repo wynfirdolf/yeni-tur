@@ -69,9 +69,12 @@ test('metin seçimleri birbirinden bağımsız dağılır', () => {
   for (const n of Object.values(sayi)) assert.ok(n > 170 && n < 335, String(n));
 });
 
+// Tek dış bağlantı yapanın imzası; kendiliğinden bir şey yüklemez
+const IMZA = '<a href="https://github.com/wynfirdolf" target="_blank" rel="noopener">github.com/wynfirdolf</a>';
 test('sayfa ağa çıkamaz ve veri saklamaz', () => {
+  assert.equal(html.split(IMZA).length, 2);
   assert.match(html, /default-src 'none'/);
-  assert.doesNotMatch(html, /connect-src|localStorage|sessionStorage|fetch\(|XMLHttpRequest|(src|href)="https?:/);
+  assert.doesNotMatch(html.replace(IMZA, ''), /connect-src|localStorage|sessionStorage|fetch\(|XMLHttpRequest|(src|href)="https?:/);
 });
 
 // Yayından sonra bir adın hayvanı değişmemeli. Bu test kırılırsa zar sırası, liste uzunluğu

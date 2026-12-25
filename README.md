@@ -52,6 +52,10 @@ node --test
 
 Çizim kodundaki seçimlerin sırasını değiştirirsen eski adların hayvanı da değişir; bunu bilerek yap.
 
+## Yapan
+
+[github.com/wynfirdolf](https://github.com/wynfirdolf)
+
 ## Lisans
 
 [MIT](LICENSE)

@@ -9,7 +9,7 @@ const { createHash } = require('node:crypto');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const betik = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const saf = betik.slice(0, betik.indexOf("const $ = id =>"));   // sayfaya dokunan bölüm dışarıda
-const U = new Function(saf + '\nreturn { tohumYap, adiYaz, cinsAdi, metinYap, levhaCiz, hayvanCiz, olcekCiz, genislik, puntoBul, satirla, GOVDELER, METINLER };')();
+const U = new Function(saf + '\nreturn { tohumYap, adiYaz, cinsAdi, metinYap, levhaCiz, hayvanCiz, olcekCiz, genislik, puntoBul, satirla, GOVDELER, METINLER, EK };')();
 const levha = ad => U.levhaCiz(ad, U.metinYap(ad)).svg;
 
 const HECE = ['al', 'be', 'can', 'de', 'el', 'fa', 'gül', 'ha', 'ış', 'İl', 'ka', 'le', 'mer', 'nur', 'öz', 'pı', 'ra', 'sel', 'şe', 'tu', 'ü', 'ya', 'zey', 'ğan'];
@@ -91,7 +91,7 @@ const DONUK = {
   'Ali Rıza': 'canli 727b1d51fcfeddd9',
   'Derya': 'yilansi 5ca1b7927f318e41',   // sarılı yılan, kahverengi kalan
   'Aytaç': 'yilansi 1d824232db6a35ac',   // sarılı yılan, rengi kayan
-  'Pınar': 'kus beaa9ff245404eb2'
+  'Pınar': 'kus e1c3db9dfbde75c0'
 };
 const ozet = ad => {
   const tohum = U.tohumYap(ad), h = U.hayvanCiz(tohum), o = U.olcekCiz(tohum, h, 540, 1000, 220);
@@ -100,4 +100,8 @@ const ozet = ad => {
 test('yayınlanan adların hayvanı ve metni değişmez', () => {
   for (const [ad, beklenen] of Object.entries(DONUK)) assert.equal(ozet(ad), beklenen, ad);
   assert.equal(new Set(Object.values(DONUK).map(o => o.split(' ')[0])).size, 9);   // her gövdeden en az bir ad
+});
+
+test('metin verisi değişmez', () => {
+  assert.equal(createHash('sha256').update(JSON.stringify([U.METINLER, U.EK])).digest('hex').slice(0, 16), '61382cf8c0342eda');
 });

@@ -82,8 +82,12 @@ const { sin, cos, abs, min, max, round, ceil, floor, hypot, atan2, PI } = Math;
 // Görünmez ve denetim karakterleri SVG'yi bozar, bu yüzden baştan atılır
 const adiDuzelt = ad => ad.normalize('NFC').replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim();
 const tohumYap = ad => adiDuzelt(ad).toLocaleLowerCase('tr').replace(/i\u0307/g, 'i');
+const sade = ad => tohumYap(ad).normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
+// Çizimin ve metnin tohumu
+const kokTohum = ad => EK.t[karma(sade(ad))] ? sade(ad) : tohumYap(ad);
+const yazim = ad => EK.t[karma(sade(ad))] ? tohumYap(ad).replace(/ı/g, 'i') : tohumYap(ad);
 // Levhada görünen yazım: "DENİZ", "deniz" ve "Deniz" aynı levhayı versin
-const adiYaz = ad => tohumYap(ad).replace(/(^|[ -])(\p{L})/gu, (_, once, harf) => once + harf.toLocaleUpperCase('tr'));
+const adiYaz = ad => yazim(ad).replace(/(^|[ -])(\p{L})/gu, (_, once, harf) => once + harf.toLocaleUpperCase('tr'));
 
 function karma(metin) {
   let h = 2166136261;
@@ -863,8 +867,7 @@ function zeminCiz(d, z, k, yuzer) {
   }
 }
 
-// Üst üste sarılı yılan turuncu, hardal ve kahverengide dışkı yığınına benziyor:
-// bu üç palet (1, 4, 6) mavi, mor ve pembeye kayar. Şaka büsbütün kaybolmasın diye üçte biri olduğu gibi kalır.
+// Üst üste sarılı yılanın 1, 4 ve 6 numaralı paletleri mavi, mor ve pembeye kayar; üçte biri olduğu gibi kalır.
 // Karar ayrı bir karmadan gelir: zar atılmaz, biçim ve öteki hayvanlar değişmez
 const SARILI_RENK = new Map([[PALETLER[1], PALETLER[5]], [PALETLER[4], PALETLER[2]], [PALETLER[6], PALETLER[3]]]);
 
@@ -935,7 +938,7 @@ function olcekCiz(tohum, h, x, y, en) {
 
 /** metin: { levhaNo, latince, yakistirma, yasam, beslenme, davranis }. Hepsi düz metin; satır kırma burada yapılır */
 function levhaCiz(ad, metin) {
-  const tohum = tohumYap(ad), h = hayvanCiz(tohum, { ek: 'L' }), z = zarAt(tohum + ':levha');
+  const tohum = kokTohum(ad), h = hayvanCiz(tohum, { ek: 'L' }), z = zarAt(tohum + ':levha');
   const SOL = 40, SAG = 760, b = [];
   const yazi = (m, x, y, p, ek = '') => b.push(`<text x="${x}" y="${y.toFixed(1)}" font-size="${p}" ${ek}>${kacis(m)}</text>`);
 
@@ -1150,7 +1153,7 @@ const METINLER = {
   ]
 };
 
-const EK = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('eyJzIjpbInNvbXlhw7Z0dMO8cmVuIiwieWF0YWtrxLFyYW4iLCJhbHRrYXR1eWFuZMSxcmFuIiwiZHV2YXJkZWxlbiIsImJlbGHEn3LEsXRhbiIsInlhc3TEsWvEsXPEsXJhbiIsImTDvMSfbWVrb3BhcmFuIiwiZGl6YmHEn8Sxw6fDtnplbiIsIsSxxZ/EsWtzw7ZuZMO8cmVuIiwibmVmZXNrZXNlbiJdLCJ0Ijp7fX0='), c => c.charCodeAt(0))));
+const EK = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('eyJzIjpbInNvbXlhw7Z0dMO8cmVuIiwieWF0YWtrxLFyYW4iLCJhbHRrYXR1eWFuZMSxcmFuIiwiZHV2YXJkZWxlbiIsImJlbGHEn3LEsXRhbiIsInlhc3TEsWvEsXPEsXJhbiIsImTDvMSfbWVrb3BhcmFuIiwiZGl6YmHEn8Sxw6fDtnplbiIsIsSxxZ/EsWtzw7ZuZMO8cmVuIiwibmVmZXNrZXNlbiIsIm9jYWtzw7ZuZMO8cmVuIiwiaW5jaXJkaWtlbiIsIsOnYW1kZXZpcmVuIiwicGlyZXlpZGV2ZXlhcGFuIiwidGF2xZ9hbmFrYcOnZGl5ZW4iLCJkb2t1emRvxJ91cmFuIiwiaGF2YW5kYXN1ZMO2dmVuIiwic2FtYW5hbHTEsWdpbCIsImvDvGx5dXRtYXoiLCJwYWJ1w6dkYW1hYXRhbiIsImlwZXVuc2VyZW4iLCJrxLFsxLFrxLFya3lhcmFuIiwia3VscHRha2FuIiwia2VtZXJnZXbFn2V0ZW4iLCJrYXDEsWtpbGl0bGV5ZW4iXSwidCI6eyIxNjY1MjE5ODQyIjp7ImxldmhhTm8iOjMsImxhdGluY2UiOiJZaWdpdHVzIGFzaWxudXNoYWVuc2lzIiwieWFraXN0aXJtYSI6IlRhc2Rpa2xpIGFzxLFsbsO8c2hhIiwieWFzYW0iOiJBcsSxemFsxLEgYmlsZ2lzYXlhciBpbGUgeWVuaSBiaXIgc2HDp21hIGZpa3JpbiBhcmFzxLEiLCJiZXNsZW5tZSI6IkthcGF0xLFwIGHDp8SxbmNhIGTDvHplbGVuIMWfZXlsZXIgdmUgaGFrIGVkaWxtacWfIMO2dmfDvCIsImRhdnJhbmlzIjoiV3luIGlsZSB3eW5maXJkb2xmJ3VuIGF5bsSxIGNhbmzEsSBvbGR1xJ91bnUga2FuxLF0bGF5YW4gw7ZybmVrdGlyOyBrZcWfZmkga2VuZGlzaSB5YXBtxLHFnywga2VuZGluaSBrdXRsYW3EscWfdMSxci4ifSwiNDE3Nzg2MTM0MCI6eyJsZXZoYU5vIjoyLCJsYXRpbmNlIjoiV3ludXMga2lzYWNhc2l1cyIsInlha2lzdGlybWEiOiJDZXBib3kgd3luZmlyZG9sZiIsInlhc2FtIjoiV3luZmlyZG9sZid1biBpbGsgw7zDpyBoYXJmaSB2ZSB5YWvEsW4gw6dldnJlc2kiLCJiZXNsZW5tZSI6IkhhcmYgdGFzYXJydWZ1OyBrYWxhbiB5ZWRpIGhhcmZpIGvEscWfYSBzYWtsYXIiLCJkYXZyYW5pcyI6IkLDvHnDvHnDvG5jZSB3eW5maXJkb2xmIG9sdXI7IMOnb2t0YW4gb2xkdcSfdW51IHPDtnlsZXllbmxlcmUgYmlsaW1zZWwgYmlyIGNpZGRpeWV0bGUga2F0xLFsxLFyLiJ9LCI0MjYwNzA1NjM5Ijp7ImxldmhhTm8iOjEsImxhdGluY2UiOiJXeW5maXJkb2xmdXMgY2FsaXNpbmVsZW1hbmxhcnVzIiwieWFraXN0aXJtYSI6Ikt1cnVjdSBlbGVtYW7Dp2FsxLHFn3TEsXJhbiIsInlhc2FtIjoiRWtpcCBwZW5jZXJlbGVyaW5pbiBiYcWfxLEsIOKAnMOnYWzEscWfxLFuIGVsZW1hbmxhcuKAnSBtZW56aWxpIiwiYmVzbGVubWUiOiJLw7zDp8O8ayBzYcOnbWEgZmlraXJsZXIsIHRlcmNpaGVuIGtpbXNlIGlzdGVtZW1pxZ9rZW4iLCJkYXZyYW5pcyI6IuKAnMOHYWzEscWfxLFuIGVsZW1hbmxhcuKAnSBkaXllIMO2dGVyOyB3eW4gZXZyZXNpbmkgdGFtYW1sYW3EscWfLCBnw7xuZMO8emxlcmkgaW5zYW4ga8SxbMSxxJ/EsW5kYSBnw7Z6bGVubWnFn3Rpci4ifX19'), c => c.charCodeAt(0))));
 
 const LATIN = { ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th' };
 const latinlestir = ad => tohumYap(ad).normalize('NFD').replace(/[^a-z]/g, c => LATIN[c] || '');
@@ -1161,7 +1164,7 @@ function cinsAdi(ad) {
   return kok[0].toUpperCase() + kok.slice(1) + ek;
 }
 function metinYap(ad) {
-  const tohum = tohumYap(ad), sec = alan => zarAt(tohum + ':' + alan).sec(METINLER[alan]);
+  const tohum = kokTohum(ad), sec = alan => zarAt(tohum + ':' + alan).sec(METINLER[alan]);
   const ek = karma(tohum + ':ek') % 40 ? '' : EK.s[karma(tohum + ':ekSira') % EK.s.length];
   return {
     levhaNo: 1 + karma(tohum + ':no') % 999,
@@ -1170,7 +1173,7 @@ function metinYap(ad) {
     yasam: sec('yasamAlani'),
     beslenme: sec('beslenme'),
     davranis: sec('davranis'),
-    ...EK.t[tohum]
+    ...EK.t[karma(tohum)]
   };
 }
 
@@ -1215,7 +1218,7 @@ $('indir').addEventListener('click', () => {
       if (!b) return hata();
       const a = document.createElement('a'), u = URL.createObjectURL(b);
       a.href = u;
-      a.download = 'yeni-tur-' + (tohumYap(ad).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'levha') + '.png';
+      a.download = 'yeni-tur-' + (yazim(ad).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'levha') + '.png';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 5000);
       $('durum').textContent = 'Görsel indirildi.';

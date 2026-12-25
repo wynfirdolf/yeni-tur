@@ -1,6 +1,6 @@
 # Yeni Tür
 
-Adını yaz, adından doğan hayvanı gör: **https://wynfirdolf.github.io/yeni-tur/**
+Adını yaz, adından doğan hayvanı gör: **https://yeni-tur.wynfirdolf.com/**
 
 Yeni Tür, yazdığın addan hayali bir hayvan çıkarır ve onu eski bir doğa kitabının levhası gibi çizer. "İndir" düğmesi levhayı PNG olarak kaydeder.
 

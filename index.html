@@ -864,7 +864,8 @@ function zeminCiz(d, z, k, yuzer) {
 }
 
 // Üst üste sarılı yılan turuncu, hardal ve kahverengide dışkı yığınına benziyor:
-// bu üç palet (1, 4, 6) mavi, mor ve pembeye kayar. Zar atılmaz, biçim ve öteki hayvanlar değişmez
+// bu üç palet (1, 4, 6) mavi, mor ve pembeye kayar. Şaka büsbütün kaybolmasın diye üçte biri olduğu gibi kalır.
+// Karar ayrı bir karmadan gelir: zar atılmaz, biçim ve öteki hayvanlar değişmez
 const SARILI_RENK = new Map([[PALETLER[1], PALETLER[5]], [PALETLER[4], PALETLER[2]], [PALETLER[6], PALETLER[3]]]);
 
 /** tohum: metin. ayar.govde: plan adı (galeri/sınama), ayar.ek: aynı sayfada iki kez çizilecekse id eki */
@@ -878,7 +879,7 @@ function hayvanCiz(tohum, ayar = {}) {
     bilgi = GOVDELER[govde](d, zarAt(tohum + ':' + govde), P);
   };
   ciz();
-  if (bilgi.sarili && SARILI_RENK.has(P)) { P = SARILI_RENK.get(P); ciz(); }
+  if (bilgi.sarili && SARILI_RENK.has(P) && karma(tohum + ':sarili') % 3) { P = SARILI_RENK.get(P); ciz(); }
   const cisim = d.kapsa();
   d.arkaya(() => zeminCiz(d, zarAt(tohum + ':zemin'), cisim, bilgi.yuzer));
   return { govde, renk: P, ters, goz: bilgi.goz, bacak: bilgi.bacak, yuzer: !!bilgi.yuzer, sarili: !!bilgi.sarili, cisim, kutu: d.kapsa(), ...d.bitir() };
@@ -1050,7 +1051,7 @@ const METINLER = {
     "dolapaçan",
     "çaydanlıkçıl",
     "kırıntıcıl",
-    "battaniyesever",
+    "battaniyegiren",
     "halıdalan",
     "çekmecegil",
     "perdearalayan",

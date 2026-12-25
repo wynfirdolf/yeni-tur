@@ -79,17 +79,18 @@ test('sayfa ağa çıkamaz ve veri saklamaz', () => {
 const DONUK = {
   'Rüzgar': 'yuvarlak e81cebee6d2ca879',
   'İpek': 'dikduran be4584e92170545d',
-  'Tuğçe': 'yilansi ba6971b82a2a46c5',
+  'Tuğçe': 'yilansi 914f6cf07e7f4122',
   'Zeynep': 'cokbacakli 920e2e3ad48cee23',
   'Merve': 'kus b95fa9996b8e659b',
   'Mehmet': 'canli d9fff43062a3743c',
   'Elif': 'balik b086bcee15e23cde',
   'Can': 'kabuklu 8838745f1ba4d698',
-  'Deniz': 'uzunboyun 7d026fc7894b51f1',
+  'Deniz': 'uzunboyun 9c975c16b333e232',
   'Emre': 'dikduran 9ddad0cd5858b22c',
   'Ayşe': 'yilansi b1424cd0a7f7f97d',
   'Ali Rıza': 'canli 727b1d51fcfeddd9',
-  'Derya': 'yilansi 9d33451c22f74200'
+  'Derya': 'yilansi 5ca1b7927f318e41',   // sarılı yılan, kahverengi kalan
+  'Aytaç': 'yilansi 1d824232db6a35ac'   // sarılı yılan, rengi kayan
 };
 const ozet = ad => {
   const tohum = U.tohumYap(ad), h = U.hayvanCiz(tohum), o = U.olcekCiz(tohum, h, 540, 1000, 220);

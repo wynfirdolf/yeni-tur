@@ -688,7 +688,7 @@ const GOVDELER = {
       { kil: tipD === 'kil' ? 7 : 0, ustune() { if (ustSarim) desenCiz(d, z, ustSarim, tipD, P.b); desenCiz(d, z, G, tipD, P.b, sarmal ? .3 : 0, sarmal ? .75 : .92); } });
     if (ayak) ayak.on();
     bas.on();
-    return { goz: bas.goz, bacak: ayak ? 3 : 0 };
+    return { goz: bas.goz, bacak: ayak ? 3 : 0, sarili: sarmal };
   },
 
   kus(d, z, P) {
@@ -863,16 +863,25 @@ function zeminCiz(d, z, k, yuzer) {
   }
 }
 
+// Üst üste sarılı yılan turuncu, hardal ve kahverengide dışkı yığınına benziyor:
+// bu üç palet (1, 4, 6) mavi, mor ve pembeye kayar. Zar atılmaz, biçim ve öteki hayvanlar değişmez
+const SARILI_RENK = new Map([[PALETLER[1], PALETLER[5]], [PALETLER[4], PALETLER[2]], [PALETLER[6], PALETLER[3]]]);
+
 /** tohum: metin. ayar.govde: plan adı (galeri/sınama), ayar.ek: aynı sayfada iki kez çizilecekse id eki */
 function hayvanCiz(tohum, ayar = {}) {
   const secim = zarAt(tohum + ':secim');
-  const cekilen = secim.sec(Object.keys(GOVDELER)), P = secim.sec(PALETLER), ters = secim.o(.5);
+  const cekilen = secim.sec(Object.keys(GOVDELER)), ilkRenk = secim.sec(PALETLER), ters = secim.o(.5);
   const govde = ayar.govde || cekilen;
-  const d = defter(tohum, P, 'h' + karma(tohum + govde).toString(36) + (ayar.ek || ''));
-  const bilgi = GOVDELER[govde](d, zarAt(tohum + ':' + govde), P);
+  let P = ilkRenk, d, bilgi;
+  const ciz = () => {
+    d = defter(tohum, P, 'h' + karma(tohum + govde).toString(36) + (ayar.ek || ''));
+    bilgi = GOVDELER[govde](d, zarAt(tohum + ':' + govde), P);
+  };
+  ciz();
+  if (bilgi.sarili && SARILI_RENK.has(P)) { P = SARILI_RENK.get(P); ciz(); }
   const cisim = d.kapsa();
   d.arkaya(() => zeminCiz(d, zarAt(tohum + ':zemin'), cisim, bilgi.yuzer));
-  return { govde, renk: P, ters, goz: bilgi.goz, bacak: bilgi.bacak, yuzer: !!bilgi.yuzer, cisim, kutu: d.kapsa(), ...d.bitir() };
+  return { govde, renk: P, ters, goz: bilgi.goz, bacak: bilgi.bacak, yuzer: !!bilgi.yuzer, sarili: !!bilgi.sarili, cisim, kutu: d.kapsa(), ...d.bitir() };
 }
 
 // Kutuyu (x, y, en, boy) alanına, tabana oturtarak sığdırır
@@ -1041,13 +1050,13 @@ const METINLER = {
     "dolapaçan",
     "çaydanlıkçıl",
     "kırıntıcıl",
-    "battaniyegiren",
+    "battaniyesever",
     "halıdalan",
     "çekmecegil",
     "perdearalayan",
     "minderkonan",
     "sofrabekler",
-    "yastıkdelen",
+    "yastıkkabartan",
     "saksıdibigil",
     "düğmebulan",
     "kilimsüzen",

@@ -28,7 +28,7 @@ Yukarıdaki bağlantıdan aç. İnternetsiz kullanmak için repoyu indir, `index
 
 Ad 32 bitlik bir sayıya çevrilir; bütün seçimler bu sayıdan türeyen zarlarla yapılır. 9 gövdeden biri, 8 renk takımından biri, 1 ile 5 arasında göz, sonra kafa, kuyruk, desen ve yazılar seçilir. Çizim o anda kodla yapılır, hazır resim ya da yapay zekâ yoktur.
 
-Aynı ad hep aynı hayvanı verir. Büyük-küçük harf fark etmez.
+Aynı ad hep aynı hayvanı verir. Büyük-küçük harf Türkçe kurala göre eşleşir: YİĞİT ile yiğit aynıdır, ama DAVID "davıd" diye okunur.
 
 ## Gizlilik
 

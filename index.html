@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Adını yaz, adından doğan hayali hayvanı gör.">
 <link rel="icon" href="data:,">
-<title>Yeni Tür</title>
+<title>Garipgiller</title>
 <style>
 :root {
   --dolap: #BFD8CC;
@@ -20,7 +20,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--dolap); color: var(--murekkep); font: 18px/1.5 var(--yazi); }
 main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-h1 { font-size: clamp(44px, 13vw, 76px); line-height: .95; margin: 0 0 12px; font-weight: 700; font-kerning: none; }
+h1 { font-size: clamp(44px, 13vw, 70px); line-height: 1; margin: 0 0 16px; font-weight: 700; font-kerning: none; }
 .giris p { margin: 0 0 18px; font-size: 20px; max-width: 26em; }
 label { display: block; font-weight: 700; margin-bottom: 6px; }
 .satir { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -52,7 +52,7 @@ button:not(.ana):hover { background: var(--dolap-acik); }
 <body>
 <main>
   <section class="giris">
-    <h1>Yeni Tür</h1>
+    <h1>Garipgiller</h1>
     <p>Adını yaz, adından doğan hayvanı gör.</p>
     <form id="form" novalidate>
       <label for="ad">Ad</label>
@@ -1218,7 +1218,7 @@ $('indir').addEventListener('click', () => {
       if (!b) return hata();
       const a = document.createElement('a'), u = URL.createObjectURL(b);
       a.href = u;
-      a.download = 'yeni-tur-' + (yazim(ad).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'levha') + '.png';
+      a.download = 'garipgiller-' + (yazim(ad).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'levha') + '.png';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 5000);
       $('durum').textContent = 'Görsel indirildi.';

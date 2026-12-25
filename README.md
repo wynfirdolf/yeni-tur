@@ -1,10 +1,10 @@
-# Yeni Tür
+# Garipgiller
 
-Adını yaz, adından doğan hayvanı gör: **https://yeni-tur.wynfirdolf.com/**
+Adını yaz, adından doğan hayvanı gör: **https://garip.wynfirdolf.com/**
 
-Yeni Tür, yazdığın addan hayali bir hayvan çıkarır ve onu eski bir doğa kitabının levhası gibi çizer. "İndir" düğmesi levhayı PNG olarak kaydeder.
+Garipgiller, yazdığın addan hayali bir hayvan çıkarır ve onu eski bir doğa kitabının levhası gibi çizer. "İndir" düğmesi levhayı PNG olarak kaydeder.
 
-![Yeni Tür sonuç ekranı: Rüzgar adından doğan hayvanın çizimi, Latince adı ve özellikleriyle levhası](ekran-goruntusu.png)
+![Garipgiller sonuç ekranı: Rüzgar adından doğan hayvanın çizimi, Latince adı ve özellikleriyle levhası](ekran-goruntusu.png)
 
 ## Örnek
 

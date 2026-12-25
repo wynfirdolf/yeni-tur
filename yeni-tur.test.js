@@ -4,11 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const betik = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const saf = betik.slice(0, betik.indexOf("const $ = id =>"));   // sayfaya dokunan bölüm dışarıda
-const U = new Function(saf + '\nreturn { tohumYap, adiYaz, cinsAdi, metinYap, levhaCiz, hayvanCiz, genislik, puntoBul, satirla, GOVDELER, METINLER };')();
+const U = new Function(saf + '\nreturn { tohumYap, adiYaz, cinsAdi, metinYap, levhaCiz, hayvanCiz, olcekCiz, genislik, puntoBul, satirla, GOVDELER, METINLER };')();
 const levha = ad => U.levhaCiz(ad, U.metinYap(ad)).svg;
 
 const HECE = ['al', 'be', 'can', 'de', 'el', 'fa', 'gül', 'ha', 'ış', 'İl', 'ka', 'le', 'mer', 'nur', 'öz', 'pı', 'ra', 'sel', 'şe', 'tu', 'ü', 'ya', 'zey', 'ğan'];
@@ -71,4 +72,29 @@ test('metin seçimleri birbirinden bağımsız dağılır', () => {
 test('sayfa ağa çıkamaz ve veri saklamaz', () => {
   assert.match(html, /default-src 'none'/);
   assert.doesNotMatch(html, /connect-src|localStorage|sessionStorage|fetch\(|XMLHttpRequest|(src|href)="https?:/);
+});
+
+// Yayından sonra bir adın hayvanı değişmemeli. Bu test kırılırsa zar sırası, liste uzunluğu
+// ya da çizim değişmiştir: özetleri güncelleme, değişikliği geri al.
+const DONUK = {
+  'Rüzgar': 'yuvarlak e81cebee6d2ca879',
+  'İpek': 'dikduran be4584e92170545d',
+  'Tuğçe': 'yilansi 914f6cf07e7f4122',
+  'Zeynep': 'cokbacakli 920e2e3ad48cee23',
+  'Merve': 'kus b95fa9996b8e659b',
+  'Mehmet': 'canli d9fff43062a3743c',
+  'Elif': 'balik b086bcee15e23cde',
+  'Can': 'kabuklu 8838745f1ba4d698',
+  'Deniz': 'uzunboyun 9c975c16b333e232',
+  'Emre': 'dikduran 9ddad0cd5858b22c',
+  'Ayşe': 'yilansi b1424cd0a7f7f97d',
+  'Ali Rıza': 'canli 727b1d51fcfeddd9'
+};
+const ozet = ad => {
+  const tohum = U.tohumYap(ad), h = U.hayvanCiz(tohum), o = U.olcekCiz(tohum, h, 540, 1000, 220);
+  return h.govde + ' ' + createHash('sha256').update(JSON.stringify([h.ic, h.siluet, h.renk, h.ters, o.nesne, o.cm, U.metinYap(ad)])).digest('hex').slice(0, 16);
+};
+test('yayınlanan adların hayvanı ve metni değişmez', () => {
+  for (const [ad, beklenen] of Object.entries(DONUK)) assert.equal(ozet(ad), beklenen, ad);
+  assert.equal(new Set(Object.values(DONUK).map(o => o.split(' ')[0])).size, 9);   // her gövdeden en az bir ad
 });

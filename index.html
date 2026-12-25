@@ -35,20 +35,39 @@ button:not(.ana):hover { background: var(--dolap-acik); }
 .giris .durum { margin: 12px 0 0; min-height: 1.5em; font-size: 18px; }
 .levha svg { display: block; width: 100%; height: auto; }
 .levha { scroll-margin-top: 12px; width: 100%; max-width: 580px; justify-self: center; }
-.bos { min-height: 300px; border: 2px dashed var(--murekkep); border-radius: 3px; display: grid; place-items: center; padding: 24px; text-align: center; }
 .aksiyon { display: flex; flex-wrap: wrap; gap: 10px; }
 .aksiyon button { flex: 1 1 130px; }
+.aile-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+h2 { font-size: 24px; line-height: 1.2; margin: 0; }
+#karistir { border: 0; padding: 8px 0; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+#karistir:hover { background: none; text-decoration-thickness: 3px; }
+#uyeler { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#uyeler button { display: block; width: 100%; padding: 0; overflow: hidden; background: var(--kagit); }
+#uyeler button:hover { background: var(--kagit); border-color: var(--muhur); }
+#uyeler button[aria-pressed="true"] { border-color: var(--muhur); box-shadow: 0 0 0 2px var(--muhur); }
+#uyeler svg { display: block; width: 100%; height: auto; }
+#uyeler span { display: block; padding: 3px 4px 4px; font-size: 17px; line-height: 1.3; }
 .imza { padding: 0 16px 20px; text-align: center; font-size: 17px; }
 .imza a { display: inline-block; padding: 10px 4px; color: inherit; }
 @media (max-width: 480px) {
   .levha svg { width: calc(100% + 32px); margin: 0 -16px; }   /* telefonda kenardan kenara: yazı büyür */
 }
+@media (min-width: 560px) and (max-width: 859.98px) {
+  #uyeler { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (min-width: 860px) {
-  main { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); grid-template-areas: "giris levha" "aksiyon levha"; grid-template-rows: auto 1fr; column-gap: 52px; padding-top: 48px; }
+  main { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); grid-template-areas: "giris levha" "aksiyon levha" "aile levha"; grid-template-rows: auto auto 1fr; column-gap: 52px; padding-top: 48px; }
   .giris { grid-area: giris; }
   .levha { grid-area: levha; }
   .aksiyon { grid-area: aksiyon; align-self: start; }
-  .bos { min-height: 640px; }
+  .aile { grid-area: aile; }
+  #uyeler li:nth-child(n+10) { display: none; }
+}
+@media (min-width: 1240px) {
+  main { max-width: 1440px; padding-inline: 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 580px); }
+  .giris form, .aksiyon { max-width: 560px; }
+  #uyeler { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #uyeler li:nth-child(n+10) { display: block; }
 }
 </style>
 </head>
@@ -66,11 +85,15 @@ button:not(.ana):hover { background: var(--dolap-acik); }
     </form>
     <p class="durum" id="durum" role="status"></p>
   </section>
-  <div class="levha" id="levha"><div class="bos">Bu levha henüz boş.</div></div>
+  <div class="levha" id="levha"></div>
   <div class="aksiyon" id="aksiyon" hidden>
     <button class="ana" id="indir" type="button">İndir</button>
     <button id="baska" type="button">Başka ad</button>
   </div>
+  <section class="aile" aria-labelledby="aile-baslik">
+    <div class="aile-ust"><h2 id="aile-baslik">Aileden birkaçı</h2><button id="karistir" type="button">Başkaları gelsin</button></div>
+    <ul id="uyeler"></ul>
+  </section>
 </main>
 <footer class="imza">Yapan: <a href="https://github.com/wynfirdolf" target="_blank" rel="noopener">github.com/wynfirdolf</a></footer>
 
@@ -1181,11 +1204,51 @@ function metinYap(ad) {
   };
 }
 
+// Sayfadaki örnek üyeler: her gövdeden dört ad
+const AILE = [
+  ['Rüzgar', 'Sibel', 'Reyhan', 'Nuri'], ['İpek', 'Emre', 'Tolga', 'Zehra'], ['Tuğçe', 'Ayşe', 'Ahmet', 'Burak'],
+  ['Zeynep', 'Fatma', 'Dilara', 'Işık'], ['Merve', 'Ali', 'Barış', 'Çiğdem'], ['Mehmet', 'Hüseyin', 'Gizem', 'Okan'],
+  ['Elif', 'Selin', 'Cem', 'Şule'], ['Can', 'Murat', 'Ece', 'Poyraz'], ['Deniz', 'Kerem', 'Aslı', 'Umut']
+];
+// Levhanın resmi küçültülmüş hâli: aynı ad, aynı hayvan
+function kucukCiz(ad, ek) {
+  const h = hayvanCiz(kokTohum(ad), { ek });
+  return `<svg viewBox="0 0 400 320" aria-hidden="true"><rect width="400" height="320" fill="${h.renk.z}"/><g transform="${yerlestir(h.kutu, h.ters, 24, 22, 352, 276, 1.5, true).t}">${h.ic}</g></svg>`;
+}
+
 /* =====================================================================
    9. SAYFA
    ===================================================================== */
 const $ = id => document.getElementById(id);
 let sonLevha = null, sonAd = '';
+
+function goster(ad) {
+  sonAd = ad;
+  sonLevha = levhaCiz(ad, metinYap(ad));
+  $('levha').innerHTML = sonLevha.svg;
+  $('aksiyon').hidden = false;
+  isaretle();
+}
+const isaretle = () => document.querySelectorAll('#uyeler button').forEach(b => b.setAttribute('aria-pressed', String(tohumYap(b.dataset.ad) === tohumYap(sonAd))));
+const karistir = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+
+// Dokuz gövdeden birer üye, geniş ekranda üç de fazladan. Açık levhanın üyesi listede yinelenmez
+function aileyiDiz() {
+  const gruplar = karistir(AILE).map(g => karistir(g.filter(a => tohumYap(a) !== tohumYap(sonAd))));
+  const adlar = [...gruplar.map(g => g[0]), ...gruplar.slice(0, 3).map(g => g[1])];
+  $('uyeler').innerHTML = adlar.map((ad, i) => `<li><button type="button" data-ad="${ad}" aria-pressed="false">${kucukCiz(ad, 'A' + i)}<span>${ad}</span></button></li>`).join('');
+}
+$('uyeler').addEventListener('click', o => {
+  const b = o.target.closest('button');
+  if (!b) return;
+  $('ad').value = '';
+  $('ad').removeAttribute('aria-invalid');
+  goster(b.dataset.ad);
+  $('durum').textContent = b.dataset.ad + ' için levha hazır.';
+  const k = $('levha').getBoundingClientRect();
+  if (k.top < 0 || k.top > innerHeight / 2) $('levha').scrollIntoView({ block: 'start' });
+});
+$('karistir').addEventListener('click', aileyiDiz);
 
 $('form').addEventListener('submit', o => {
   o.preventDefault();
@@ -1193,10 +1256,7 @@ $('form').addEventListener('submit', o => {
   const uygun = /\p{L}/u.test(ad);
   $('ad').setAttribute('aria-invalid', String(!uygun));
   if (!uygun) { $('durum').textContent = ad ? 'Adında en az bir harf olsun.' : 'Önce bir ad yaz.'; $('ad').focus(); return; }
-  sonAd = ad;
-  sonLevha = levhaCiz(ad, metinYap(ad));
-  $('levha').innerHTML = sonLevha.svg;
-  $('aksiyon').hidden = false;
+  goster(ad);
   $('durum').textContent = adiYaz(ad) + ' için levha hazır.';
   if (matchMedia('(pointer: coarse)').matches) $('ad').blur();   // telefonda klavye levhayı örtmesin
   $('levha').scrollIntoView({ block: 'nearest' });
@@ -1231,6 +1291,11 @@ $('indir').addEventListener('click', () => {
   resim.src = adres;
 });
 
+// Boş levha yerine her açılışta aileden biri karşılar
+const ilk = karistir(AILE.flat())[0];
+goster(ilk);
+$('durum').textContent = 'Bu, ' + ilk + ' adından doğdu. Şimdi kendi adını yaz.';
+aileyiDiz();
 </script>
 </body>
 </html>

@@ -9,7 +9,7 @@ const { createHash } = require('node:crypto');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const betik = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const saf = betik.slice(0, betik.indexOf("const $ = id =>"));   // sayfaya dokunan bölüm dışarıda
-const U = new Function(saf + '\nreturn { tohumYap, adiYaz, cinsAdi, metinYap, levhaCiz, hayvanCiz, olcekCiz, genislik, puntoBul, satirla, GOVDELER, METINLER, EK };')();
+const U = new Function(saf + '\nreturn { tohumYap, adiYaz, cinsAdi, metinYap, levhaCiz, hayvanCiz, olcekCiz, kucukCiz, AILE, kokTohum, karma, sade, genislik, puntoBul, satirla, GOVDELER, METINLER, EK };')();
 const levha = ad => U.levhaCiz(ad, U.metinYap(ad)).svg;
 
 const HECE = ['al', 'be', 'can', 'de', 'el', 'fa', 'gül', 'ha', 'ış', 'İl', 'ka', 'le', 'mer', 'nur', 'öz', 'pı', 'ra', 'sel', 'şe', 'tu', 'ü', 'ya', 'zey', 'ğan'];
@@ -103,6 +103,18 @@ const ozet = ad => {
 test('yayınlanan adların hayvanı ve metni değişmez', () => {
   for (const [ad, beklenen] of Object.entries(DONUK)) assert.equal(ozet(ad), beklenen, ad);
   assert.equal(new Set(Object.values(DONUK).map(o => o.split(' ')[0])).size, 9);   // her gövdeden en az bir ad
+});
+
+test('sayfadaki aile dokuz gövdeyi gösterir', () => {
+  const govdeler = U.AILE.map(g => new Set(g.map(ad => U.hayvanCiz(U.kokTohum(ad)).govde)));
+  assert.ok(govdeler.every(g => g.size === 1));
+  assert.equal(new Set(govdeler.map(g => [...g][0])).size, 9);
+  for (const ad of U.AILE.flat()) {
+    assert.ok(!U.EK.s.some(s => U.metinYap(ad).yakistirma.endsWith(s)), ad);
+    assert.ok(!U.EK.t[U.karma(U.sade(ad))], ad);
+    assert.doesNotMatch(U.kucukCiz(ad, 'A'), /NaN|undefined/);
+  }
+  assert.equal(new Set(U.AILE.flat()).size, 36);
 });
 
 test('metin verisi değişmez', () => {

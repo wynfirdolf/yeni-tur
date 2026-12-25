@@ -2,9 +2,9 @@
 
 Adını yaz, adından doğan hayvanı gör: **https://garip.wynfirdolf.com/**
 
-Garipgiller, yazdığın addan hayali bir hayvan çıkarır ve onu eski bir doğa kitabının levhası gibi çizer. "İndir" düğmesi levhayı PNG olarak kaydeder.
+Garipgiller, yazdığın addan hayali bir hayvan çıkarır ve onu eski bir doğa kitabının levhası gibi çizer. "İndir" düğmesi levhayı PNG olarak kaydeder. Sayfa her açılışta aileden rastgele birkaç üyeyle karşılar, tıklayınca levhaları açılır.
 
-![Garipgiller sonuç ekranı: Rüzgar adından doğan hayvanın çizimi, Latince adı ve özellikleriyle levhası](ekran-goruntusu.png)
+![Garipgiller sonuç ekranı: Rüzgar adından doğan hayvanın çizimi, Latince adı ve özellikleriyle levhası, yanında aileden dokuz küçük hayvan](ekran-goruntusu.png)
 
 ## Örnek
 

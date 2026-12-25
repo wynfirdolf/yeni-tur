@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Adını yaz, adından doğan hayali hayvanı gör.">
+<link rel="icon" href="data:,">
+<title>Yeni Tür</title>
+<style>
+:root {
+  --dolap: #BFD8CC;
+  --dolap-acik: #DDEBE3;
+  --kagit: #F8FAF5;
+  --murekkep: #1B2A4A;
+  --muhur: #B5301A;
+  --muhur-koyu: #8E2412;
+  --yazi: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, "Noto Serif", serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--dolap); color: var(--murekkep); font: 18px/1.5 var(--yazi); }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+h1 { font-size: clamp(44px, 13vw, 76px); line-height: .95; margin: 0 0 12px; font-weight: 700; font-kerning: none; }
+.giris p { margin: 0 0 18px; font-size: 20px; max-width: 26em; }
+label { display: block; font-weight: 700; margin-bottom: 6px; }
+.satir { display: flex; flex-wrap: wrap; gap: 10px; }
+input { flex: 1 1 170px; min-width: 0; min-height: 52px; padding: 8px 14px; font: 22px var(--yazi); color: var(--murekkep); background: var(--kagit); border: 2px solid var(--murekkep); border-radius: 3px; }
+button { min-height: 52px; padding: 8px 20px; font: 700 18px var(--yazi); border-radius: 3px; border: 2px solid var(--murekkep); background: transparent; color: var(--murekkep); cursor: pointer; }
+button.ana { background: var(--muhur); border-color: var(--muhur); color: #fff; }
+button.ana:hover { background: var(--muhur-koyu); border-color: var(--muhur-koyu); }
+button:not(.ana):hover { background: var(--dolap-acik); }
+:focus-visible { outline: 3px solid var(--murekkep); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.giris .durum { margin: 12px 0 0; min-height: 1.5em; font-size: 18px; }
+.levha svg { display: block; width: 100%; height: auto; }
+.levha { scroll-margin-top: 12px; width: 100%; max-width: 580px; justify-self: center; }
+.bos { min-height: 300px; border: 2px dashed var(--murekkep); border-radius: 3px; display: grid; place-items: center; padding: 24px; text-align: center; }
+.aksiyon { display: flex; flex-wrap: wrap; gap: 10px; }
+.aksiyon button { flex: 1 1 130px; }
+@media (max-width: 480px) {
+  .levha svg { width: calc(100% + 32px); margin: 0 -16px; }   /* telefonda kenardan kenara: yazı büyür */
+}
+@media (min-width: 860px) {
+  main { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); grid-template-areas: "giris levha" "aksiyon levha"; grid-template-rows: auto 1fr; column-gap: 52px; padding-top: 48px; }
+  .giris { grid-area: giris; }
+  .levha { grid-area: levha; }
+  .aksiyon { grid-area: aksiyon; align-self: start; }
+  .bos { min-height: 640px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="giris">
+    <h1>Yeni Tür</h1>
+    <p>Adını yaz, adından doğan hayvanı gör.</p>
+    <form id="form" novalidate>
+      <label for="ad">Ad</label>
+      <div class="satir">
+        <input id="ad" name="ad" maxlength="24" autocomplete="off" aria-describedby="durum">
+        <button class="ana">Hayvanı bul</button>
+      </div>
+    </form>
+    <p class="durum" id="durum" role="status"></p>
+  </section>
+  <div class="levha" id="levha"><div class="bos">Bu levha henüz boş.</div></div>
+  <div class="aksiyon" id="aksiyon" hidden>
+    <button class="ana" id="indir" type="button">İndir</button>
+    <button id="baska" type="button">Başka ad</button>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. RASTGELELİK: yalnızca metin tohumundan
+   ===================================================================== */
+const MUREKKEP = '#1B2A4A', KAGIT = '#F8FAF5', MUHUR = '#B5301A';
+const YAZI = "'Iowan Old Style',Palatino,'Palatino Linotype',Georgia,'Noto Serif',serif";
+const { sin, cos, abs, min, max, round, ceil, floor, hypot, atan2, PI } = Math;
+
+// Görünmez ve denetim karakterleri SVG'yi bozar, bu yüzden baştan atılır
+const adiDuzelt = ad => ad.normalize('NFC').replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim();
+const tohumYap = ad => adiDuzelt(ad).toLocaleLowerCase('tr').replace(/i\u0307/g, 'i');
+// Levhada görünen yazım: "DENİZ", "deniz" ve "Deniz" aynı levhayı versin
+const adiYaz = ad => tohumYap(ad).replace(/(^|[ -])(\p{L})/gu, (_, once, harf) => once + harf.toLocaleUpperCase('tr'));
+
+function karma(metin) {
+  let h = 2166136261;
+  for (let i = 0; i < metin.length; i++) h = Math.imul(h ^ metin.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function zarAt(metin) {
+  let a = karma(metin);
+  const f = () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  f.s = (x, y) => x + (y - x) * f();             // ondalıklı sayı
+  f.t = (x, y) => x + floor(f() * (y - x + 1));  // tam sayı, uçlar dahil
+  f.o = p => f() < p;                            // olasılık
+  f.sec = dizi => dizi[floor(f() * dizi.length)];
+  return f;
+}
+
+/* =====================================================================
+   2. GEOMETRİ: her parça [x, y, yarıçap] noktalarından oluşan bir çokgen
+   ===================================================================== */
+// Yerel çerçeve: u ileri, v aşağı (a = 0 iken)
+const cerceve = (x, y, a, R) => (u, v, r = 0) =>
+  [x + R * (u * cos(a) - v * sin(a)), y + R * (u * sin(a) + v * cos(a)), r * R];
+
+function egri(k, adim) {
+  const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  const c = [];
+  for (let i = 0; i < k.length - 1; i++) {
+    const p0 = k[max(i - 1, 0)], p1 = k[i], p2 = k[i + 1], p3 = k[min(i + 2, k.length - 1)];
+    const n = max(2, ceil(hypot(p2[0] - p1[0], p2[1] - p1[1]) / adim));
+    for (let j = 0; j < n; j++) {
+      const q = [0, 1, 2].map(e => cr(p0[e], p1[e], p2[e], p3[e], j / n));
+      q[2] = max(.5, q[2]);
+      c.push(q);
+    }
+  }
+  c.push(k[k.length - 1].slice());
+  return c;
+}
+// Bütün çokgenler aynı yönde dönsün: birleşik dolguda delik oluşmaz
+function duzenle(c) {
+  let alan = 0;
+  for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length]; alan += a[0] * b[1] - b[0] * a[1]; }
+  return alan > 0 ? c.reverse() : c;
+}
+// Omurga + yarıçap = organik gövde. nokta(t, y): t kuyruktan başa, y -1 üst kenar, +1 alt kenar
+// ayikla: keskin dönüşlerde tüpün kendi içine düşen kenar noktalarını atar
+function tup(k, adim = 6, ayikla = true) {
+  const o = egri(k, adim), n = o.length;
+  const yon = o.map((_, i) => {
+    const a = o[max(i - 1, 0)], b = o[min(i + 1, n - 1)], L = hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  });
+  const kenar = (i, y) => [o[i][0] - yon[i][1] * o[i][2] * y, o[i][1] + yon[i][0] * o[i][2] * y, o[i][2]];
+  const disarda = (p, i) => !ayikla || !o.some((q, j) => abs(i - j) > 3 && hypot(p[0] - q[0], p[1] - q[1]) < q[2] * .8);
+  const kapak = (i, a0) => {
+    const r = o[i][2], s = [];
+    if (r < 2) return s;
+    const m = max(3, ceil(PI * r / adim));
+    for (let j = 1; j < m; j++) { const a = a0 - PI * j / m; s.push([o[i][0] + r * cos(a), o[i][1] + r * sin(a), r]); }
+    return s;
+  };
+  const alt = [], ust = [];
+  for (let i = 0; i < n; i++) {
+    const a = kenar(i, 1), u = kenar(i, -1);
+    if (disarda(a, i)) alt.push(a);
+    if (disarda(u, i)) ust.push(u);
+  }
+  const son = atan2(yon[n - 1][1], yon[n - 1][0]), ilk = atan2(yon[0][1], yon[0][0]);
+  const c = duzenle([...alt, ...kapak(n - 1, son + PI / 2), ...ust.reverse(), ...kapak(0, ilk - PI / 2)]);
+  const sira = t => min(n - 1, max(0, round(t * (n - 1))));
+  return { c, boy: n * adim, r: t => o[sira(t)][2], nokta: (t, y) => kenar(sira(t), y) };
+}
+// Elips, ama desenin takip edebileceği bir omurgası var
+function topak(x, y, rx, ry) {
+  const T = tup([[-1, .04], [-.86, .51], [-.5, .866], [0, 1], [.5, .866], [.86, .51], [1, .04]].map(([a, b]) => [x + rx * a, y, ry * b]), 6, false);
+  T.c = elips(x, y, rx, ry);   // kenar tam elips: tüpün iki ucunda sivri çıkıntı kalmaz
+  T.c.forEach(p => { p[2] = min(rx, ry) * .75; });
+  return T;
+}
+function elips(x, y, rx, ry = rx, a = 0) {
+  const n = max(22, ceil(PI * (rx + ry) / 6)), c = [];
+  for (let i = 0; i < n; i++) {
+    const q = i / n * 2 * PI, u = rx * cos(q), v = ry * sin(q);
+    c.push([x + u * cos(a) - v * sin(a), y + u * sin(a) + v * cos(a), min(rx, ry)]);
+  }
+  return duzenle(c);
+}
+// Köşeli çokgenin kenarlarını sıklaştırır
+function sik(k, r = 14, adim = 6) {
+  const c = [];
+  k.forEach((a, i) => {
+    const b = k[(i + 1) % k.length], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / adim));
+    for (let j = 0; j < n; j++) c.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, r]);
+  });
+  return duzenle(c);
+}
+const sinirlar = new WeakMap();
+function icinde(c, x, y) {
+  let s = sinirlar.get(c);
+  if (!s) {
+    s = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const p of c) { s[0] = min(s[0], p[0]); s[1] = min(s[1], p[1]); s[2] = max(s[2], p[0]); s[3] = max(s[3], p[1]); }
+    sinirlar.set(c, s);
+  }
+  if (x < s[0] || y < s[1] || x > s[2] || y > s[3]) return false;
+  let ic = false;
+  for (let i = 0, j = c.length - 1; i < c.length; j = i++) {
+    const a = c[i], b = c[j];
+    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) ic = !ic;
+  }
+  return ic;
+}
+
+/* =====================================================================
+   3. EL: mürekkep, tarama ve sulu boya
+   ===================================================================== */
+function defter(tohum, P, kimlik) {
+  const z = zarAt(tohum + ':el'), f = Array.from({ length: 4 }, () => z.s(0, 6.28));
+  const cikti = [], siluet = [];
+  let kutu = [1e9, 1e9, -1e9, -1e9], olc = true, sayac = 0;
+
+  // Titreme tek bir alandan gelir: boya ve çizgi birlikte titrer, parçalar kopmaz
+  const yaz = (x, y) => {
+    const a = x + 1.6 * sin(y / 21 + f[0]) + 1.1 * sin((x + y) / 47 + f[1]);
+    const b = y + 1.6 * sin(x / 23 + f[2]) + 1.1 * sin((x - y) / 41 + f[3]);
+    if (olc) kutu = [min(kutu[0], a), min(kutu[1], b), max(kutu[2], a), max(kutu[3], b)];
+    return round(a * 10) / 10 + ' ' + round(b * 10) / 10;
+  };
+  const yol = c => 'M' + c.map(p => yaz(p[0], p[1])).join('L') + 'Z';
+  const bas = (d, renk, op = 1, ek = '') => { if (d) cikti.push(`<path d="${d}" fill="${renk}"${op < 1 ? ` opacity="${op}"` : ''}${ek}/>`); };
+
+  // Kalınlığı değişen çizgi: iki kenarı olan dolu bir şerit
+  function serit(c, w, { kapali = false, golge = false } = {}) {
+    if (c.length < 2) return '';
+    const n = c.length, u = [0];
+    for (let i = 1; i < n; i++) u.push(u[i - 1] + hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
+    const boy = u[n - 1], uc = min(14, boy * .35) || 1, g = z.s(0, 99), a = [], b = [];
+    c.forEach((p, i) => {
+      const q0 = i ? c[i - 1] : (kapali ? c[n - 2] : p), q1 = i < n - 1 ? c[i + 1] : (kapali ? c[1] : p);
+      const L = hypot(q1[0] - q0[0], q1[1] - q0[1]) || 1, nx = -(q1[1] - q0[1]) / L, ny = (q1[0] - q0[0]) / L;
+      let k = w * (.62 + .2 * sin(u[i] * .035 + g) + .14 * sin(u[i] * .11 + g * 2) + (golge ? .6 * max(0, nx * .45 + ny * .9) : .2));
+      if (!kapali) k *= min(1, .15 + min(u[i], boy - u[i]) / uc);
+      k = max(k, .5);
+      const s = kapali ? 0 : .4 * sin(u[i] / 8 + g);
+      a.push([p[0] + nx * (k / 2 + s), p[1] + ny * (k / 2 + s)]);
+      b.push([p[0] - nx * (k / 2 - s), p[1] - ny * (k / 2 - s)]);
+    });
+    return yol(a.concat(b.reverse()));
+  }
+
+  // Kenardan içeri (tarama) ya da dışarı (kıl) giden ince kamalar
+  function kamalar(c, hepsi, { guc = .6, aralik = 7, egim = .5, disa = 0 } = {}) {
+    const n = c.length;
+    let d = '', birik = 0;
+    for (let i = 0; i < n; i++) {
+      const a = c[(i + n - 1) % n], p = c[i], L = hypot(p[0] - a[0], p[1] - a[1]);
+      if (!L) continue;
+      const tx = (p[0] - a[0]) / L, ty = (p[1] - a[1]) / L, nx = -ty, ny = tx, isik = nx * .45 + ny * .9;
+      for (; birik < L; birik += aralik * z.s(.8, 1.25)) {
+        const x = a[0] + tx * birik, y = a[1] + ty * birik;
+        if (!disa && isik < .15) continue;
+        const boy = disa ? disa * z.s(.5, 1.2) : min((p[2] || 14) * .95, 75) * isik * guc * z.s(.5, 1.15);
+        if (boy < 3 || hepsi.some(h => h !== c && icinde(h, x, y))) continue;
+        const s = disa ? -1 : 1, ux = x + (-nx * s - tx * egim) * boy, uy = y + (-ny * s - ty * egim) * boy;
+        d += 'M' + yaz(x, y) + 'Q' + yaz((x + ux) / 2 + tx * boy * .12, (y + uy) / 2 + ty * boy * .12) + ' ' + yaz(ux, uy) + 'L' + yaz(x + tx * 1.9, y + ty * 1.9) + 'Z';
+      }
+      birik -= L;
+    }
+    return d;
+  }
+
+  const D = {
+    leke: (c, renk, op = 1) => bas(yol(c), renk, op),
+    // Birkaç noktayla verilen çizgi eğriye çevrilir; yoksa köşeli kalır ve ucu incelmez
+    cizgi: (c, w = 3, renk = MUREKKEP) => bas(serit(egri(c.map(p => [p[0], p[1], 1]), 5), w), renk),
+    kontur: (c, w = 3) => bas(serit([...c, c[0]], w, { kapali: true, golge: true }), MUREKKEP),
+    kapsa: () => kutu.slice(),
+    arkaya(is) { const n = cikti.length; is(); cikti.unshift(...cikti.splice(n)); },
+
+    // Birleşik parça: hepsi tek leke gibi boyanır, içte kalan çizgiler çizilmez
+    ten(cs, { renk = P.a, koyu = 0, w = 4.4, tarak = .6, kil = 0, ustune } = {}) {
+      if (!cs.length) return;
+      const d = cs.map(yol).join('');
+      siluet.push(d);
+      bas(d, KAGIT);
+      bas(d, renk, .9, ' transform="translate(3 2.5)"');   // hafif kaymış baskı
+
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      cs.forEach(c => c.forEach(p => { x0 = min(x0, p[0]); y0 = min(y0, p[1]); x1 = max(x1, p[0]); y1 = max(y1, p[1]); }));
+      const en = x1 - x0, boy = y1 - y0, k = kimlik + 'k' + sayac++;
+      olc = false;
+      cikti.push(`<clipPath id="${k}"><path d="${d}"/></clipPath><g clip-path="url(#${k})">`);
+      if (koyu) bas(d, MUREKKEP, .24);
+      else if (en * boy > 2500) {
+        for (let i = 0; i < 5; i++) D.leke(elips(z.s(x0, x1), z.s(y0 + boy * .35, y1), en * z.s(.1, .28), boy * z.s(.07, .2), z.s(-.6, .6)), MUREKKEP, .055);
+        for (let i = 0; i < 3; i++) D.leke(elips(x0 + en * z.s(.15, .7), y0 + boy * z.s(.05, .4), en * z.s(.1, .22), boy * z.s(.06, .15), z.s(-.6, .6)), '#fff', .17);
+      }
+      if (ustune) ustune();
+      cikti.push('</g>');
+      olc = true;
+
+      let t = '', m = '';
+      for (const c of cs) {
+        t += kamalar(c, cs, { guc: tarak });
+        if (tarak > .4) t += kamalar(c, cs, { guc: tarak * .5, aralik: 9, egim: -.7 });
+        if (kil) m += kamalar(c, cs, { disa: kil, aralik: 8, egim: .6 });
+        const n = c.length, dis = c.map(p => !cs.some(h => h !== c && icinde(h, p[0], p[1])));
+        if (dis.every(Boolean)) { m += serit([...c, c[0]], w, { kapali: true, golge: true }); continue; }
+        for (let i = 0; i < n; i++) {
+          if (!dis[i] || dis[(i + n - 1) % n]) continue;
+          const parca = [c[(i + n - 1) % n]];
+          let j = i;
+          while (dis[j % n]) parca.push(c[j++ % n]);
+          parca.push(c[j % n]);
+          m += serit(parca, w, { golge: true });
+        }
+      }
+      bas(t, MUREKKEP, .72);
+      bas(m, MUREKKEP);
+    },
+    bitir: () => ({ ic: cikti.join(''), siluet: siluet.join('') })
+  };
+  return D;
+}
+
+/* =====================================================================
+   4. PARÇALAR
+   ===================================================================== */
+const halkaHat = (T, t, yay = .03) => Array.from({ length: 13 }, (_, i) => { const y = -1 + i / 6; return T.nokta(t + yay * (1 - y * y), y); });
+
+const DESENLER = ['duz', 'benek', 'gozenek', 'halka', 'boyuna', 'pul', 'kareli', 'kil'];
+// t0, t1: şeritlerin başladığı ve bittiği yer; boyunda gövde şeridiyle çaprazlanmasın, yüze taşmasın
+function desenCiz(d, z, T, tip, renk, t0 = 0, t1 = 1) {
+  const bant = (t, g, op) => {
+    if (t < t0 || t + g > t1 + .1) return;
+    const a = [], b = [];
+    for (let i = 0; i <= 10; i++) { const y = -1.1 + i * .22, e = .03 * (1 - y * y); a.push(T.nokta(t + e, y)); b.push(T.nokta(t + g + e, y)); }
+    d.leke(a.concat(b.reverse()), renk, op);
+  };
+  const serme = (y, g, op) => {
+    const a = [], b = [];
+    for (let i = 0; i <= 24; i++) { const t = t0 + (t1 - t0) * i / 24; a.push(T.nokta(t, y)); b.push(T.nokta(t, y + g)); }
+    d.leke(a.concat(b.reverse()), renk, op);
+  };
+  // Omurga boyunca kaydırmalı ızgara
+  const izgara = (adim, is) => {
+    const m = max(3, round(T.boy / adim));
+    for (let i = 0; i < m; i++) {
+      const t = (i + .5) / m, r = T.r(t), k = max(1, round(2 * r / adim));
+      for (let j = 0; j < k; j++) is(t, -1 + (2 * j + 1 + (i % 2 ? .4 : -.4)) / k, r, m, k);
+    }
+  };
+  if (tip === 'benek' || tip === 'gozenek') {
+    const buyuk = z.s(.8, 1.6);
+    izgara(36 * buyuk, (t, y, r, m, k) => {
+      if (z.o(.15)) return;
+      const p = T.nokta(t + z.s(-.2, .2) / m, y + z.s(-.4, .4) / k), q = z.s(5, 12) * buyuk * (r < 32 ? .6 : 1);
+      const e = elips(p[0], p[1], q, q * z.s(.7, 1.1), z.s(0, 3));
+      d.leke(e, tip === 'benek' ? renk : KAGIT, .88);
+      if (tip === 'gozenek') { d.kontur(e, 2); d.leke(elips(p[0], p[1], q * .4), renk, .95); }
+    });
+  } else if (tip === 'halka') {
+    const m = z.t(4, 9);
+    for (let i = 0; i < m; i++) bant((i + .3) / m, z.s(.35, .5) / m, .85);
+  } else if (tip === 'boyuna') {
+    [-.72, -.3, .12].forEach(y => serme(y, .2, .85));
+  } else if (tip === 'kareli') {
+    const m = z.t(5, 8);
+    for (let i = 0; i < m; i++) bant((i + .3) / m, .4 / m, .5);
+    [-.7, -.15, .4].forEach(y => serme(y, .26, .5));
+  } else if (tip === 'pul') {
+    izgara(25, (t, y) => {
+      const p = T.nokta(t, y);
+      d.cizgi([[-9, -3], [-7, 4], [0, 8], [7, 4], [9, -3]].map(q => [p[0] + q[0], p[1] + q[1]]), 2);
+    });
+    serme(-1.05, .5, .4);
+  } else if (tip === 'kil') {
+    izgara(27, (t, y) => {
+      const p = T.nokta(t, y), b = z.s(8, 15);
+      d.cizgi([p, [p[0] - b * .5, p[1] + b * .35], [p[0] - b * .8, p[1] + b]], 2.2);
+    });
+  }
+}
+
+/* Bacak. Kök gövdenin içinde, taban y = 0 çizgisinde. ten: gövdeyle birleşir, ek: vurgu renginde ayak */
+function bacak(tip, kx, ky, ax, R, diz) {
+  if (tip === 'ince') {
+    const r = max(4, R * .17), y = -r * 1.6;
+    const parmak = (dx, dy) => tup([[ax, y, r], [ax + dx * .5, y + dy * .4 - 2, r * .8], [ax + dx, y + dy, r * .5]], 4).c;
+    return { ten: [], ek: [tup([[kx, ky, r * 2], [(kx + ax) / 2 - diz, ky * .5, r * 1.15], [ax, y, r]]).c, parmak(R * 1.1, r), parmak(R * .75, r + 9), parmak(-R * .6, r)] };
+  }
+  if (tip === 'paytak') {
+    return { ten: [tup([[kx, ky, R * .62], [(kx + ax) / 2, (ky - R * .5) / 2, R * .5], [ax, -R * .5, R * .42]]).c], ek: [elips(ax + R * .35, -R * .36, R * .95, R * .36)] };
+  }
+  if (tip === 'toynak') {
+    return {
+      ten: [tup([[kx, ky, R], [(kx + ax) / 2 + diz, ky * .5, R * .52], [ax, -R * .95, R * .36], [ax + R * .06, -R * .45, R * .42]]).c],
+      ek: [sik([[ax - R * .42, -R * .62], [ax + R * .54, -R * .62], [ax + R * .72, 0], [ax - R * .5, 0]], R * .4)]
+    };
+  }
+  return { ten: [tup([[kx, ky, R], [(kx + ax) / 2 + diz, ky * .5, R * .74], [ax, -R * .75, R * .52], [ax + R * .75, -R * .42, R * .42]]).c], ek: [] };
+}
+// liste: [{kx, ky, ax, uzak}]
+function bacakTakimi(d, z, P, liste, tip, R) {
+  const diz = z.s(-12, 16);
+  const hepsi = liste.map(b => ({ uzak: b.uzak, ...bacak(tip, b.kx, b.ky, b.ax, R, diz) }));
+  const yakin = hepsi.filter(b => !b.uzak);
+  return {
+    ten: yakin.flatMap(b => b.ten),
+    arka() {
+      hepsi.filter(b => b.uzak).forEach(b => { d.ten(b.ten, { koyu: 1 }); d.ten(b.ek, { renk: P.b, koyu: 1 }); });
+      if (tip === 'ince') yakin.forEach(b => d.ten(b.ek, { renk: P.b, w: 3.6 }));
+    },
+    on() { if (tip !== 'ince') yakin.forEach(b => d.ten(b.ek, { renk: P.b })); }
+  };
+}
+
+const KUYRUKLAR = ['puskul', 'kalin', 'kivrik', 'yelpaze', 'ponpon', 'yuzgec'];
+/* Kuyruk. (x, y) gövdenin içinde, a dışarı doğru açı. Gövdeden önce çizilir; kalın kuyruk gövdeyle birleşir */
+function kuyruk(d, z, P, x, y, a, S, tip) {
+  const L = cerceve(x, y, a, S), kiv = z.s(.05, .45), ten = [];
+  let arka = () => {};
+  if (tip === 'kalin') ten.push(tup([L(-.05, 0, .3), L(.5, -.02, .22), L(1.05, kiv * .4, .13), L(1.55, kiv * 1.3, .03)]).c);
+  else if (tip === 'kivrik') {
+    const k = [L(-.1, 0, .09)];
+    for (let i = 1; i < 13; i++) k.push(L(.1 + i * .085, .17 * sin(i * .7), .085 - i * .005));
+    arka = () => d.ten([tup(k, 4).c], { w: 3.4, tarak: .35 });
+  } else if (tip === 'yelpaze') {
+    const n = z.t(4, 7);
+    arka = () => {
+      for (let i = 0; i < n; i++) {
+        const q = -.75 + 1.5 * i / (n - 1), F = cerceve(x, y, a + q, S), T = tup([F(0, 0, .07), F(.6, 0, .12), F(1.15, 0, .19), F(1.42, 0, .1)]);
+        d.ten([T.c], { renk: i % 2 ? P.a : P.b, w: 3.6 });
+        d.leke(elips(...F(1.14, 0).slice(0, 2), S * .1), i % 2 ? P.b : KAGIT, .9);
+        d.cizgi([F(.45, 0), F(.75, .01), F(1, 0)], 2.2);
+      }
+    };
+  } else if (tip === 'yuzgec') {
+    arka = () => {
+      const T = [1, -1].map(s => tup([L(-.05, 0, .16), L(.45, s * .3, .2), L(.85, s * .62, .15), L(1.1, s * .95, .03)]));
+      d.ten(T.map(t => t.c), { renk: P.b });
+      [1, -1].forEach(s => [.1, .32].forEach(e => d.cizgi([L(.2, s * e * .5), L(.55, s * (e + .12)), L(.78, s * (e + .32))], 2.2)));
+    };
+  } else {
+    const uc = L(1.35, kiv * 1.4);
+    const sap = tup([L(-.1, 0, .09), L(.45, -.08, .07), L(.95, kiv * .5, .06), L(1.35, kiv * 1.4, .05)]).c;
+    arka = () => {
+      d.ten([sap], { w: 3.6, tarak: .35 });
+      if (tip === 'ponpon') d.ten([elips(uc[0], uc[1], S * .25)], { renk: P.b, kil: S * .09 });
+      else {
+        const T = [-.6, 0, .6].map(q => { const F = cerceve(uc[0], uc[1], a + q * .8 + .3, S); return tup([F(-.04, 0, .06), F(.2, 0, .13), F(.5, q * .1, .02)], 4).c; });
+        d.ten(T, { renk: P.b, w: 3.6 });
+      }
+    };
+  }
+  return { ten, arka };
+}
+
+/* Sırt süsü: gövde omurgasının üst kenarına (y = -1) oturur, kökü gövdenin içindedir */
+function sirtCiz(d, z, P, T, t0, t1, tip, H) {
+  const dis = (t, h) => T.nokta(t, -(1 + h / max(8, T.r(t))));
+  if (tip === 'diken' || tip === 'plaka') {
+    const n = z.t(5, 8), g = (t1 - t0) / n, cs = [];
+    for (let i = 0; i < n; i++) {
+      const t = t0 + (i + .5) * g, h = H * (.6 + .4 * sin(PI * (i + .5) / n)), en = T.boy * g * (tip === 'plaka' ? .4 : .34);
+      const k = dis(t, -6), o = dis(t - g * .1, h * .55), u = dis(t - g * .3, h);
+      cs.push(tup([[k[0], k[1], en], [o[0], o[1], en * (tip === 'plaka' ? 1.05 : .5)], [u[0], u[1], tip === 'plaka' ? en * .35 : 1.5]], 4).c);
+    }
+    cs.forEach(c => d.ten([c], { renk: P.b, w: 3.6 }));
+  } else if (tip === 'yelken') {
+    const c = [], n = 26;
+    for (let i = 0; i <= n; i++) { const q = i / n; c.push(dis(t0 + (t1 - t0) * q, H * 1.3 * Math.pow(sin(PI * q), .7) * (1 + .09 * sin(q * 38)))); }
+    for (let i = n; i >= 0; i--) c.push(T.nokta(t0 + (t1 - t0) * i / n, -.6));
+    d.ten([duzenle(c.map(p => [p[0], p[1], 24]))], { renk: P.b });
+    for (let i = 1; i < 8; i++) { const q = i / 8, t = t0 + (t1 - t0) * q; d.cizgi([dis(t, 0), dis(t, H * .5 * sin(PI * q)), dis(t, H * 1.1 * sin(PI * q))], 2.4); }
+  } else if (tip === 'yele') {
+    const n = ceil(T.boy * (t1 - t0) / 7);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + (t1 - t0) * i / n, h = H * z.s(.5, .9), k = dis(t, -5), o = dis(t, h * .6), u = dis(t - .03, h);
+      d.cizgi([k, o, [u[0] - h * .25, u[1] + h * .15]], i % 3 ? 7 : 4, i % 3 ? P.b : MUREKKEP);
+    }
+  }
+}
+
+/* Kafa ya da gövdeye gömülü yüz.
+   L: yüz çerçevesi, S: boynuz/anten çerçevesi, yuz: true ise ayrı kafa çizilmez */
+const KAFALAR = {
+  yuvarlak: { k: [[-.2, 0, .92], [.2, .05, .92]], agiz: [.36, .44], goz: [0, 0, 1] },
+  uzun: { k: [[-.15, 0, .85], [.5, .16, .66], [1.1, .34, .48], [1.6, .42, .44]], agiz: [1.3, .62], goz: [-.24, -.06, .85] },
+  armut: { k: [[-.02, -.55, .56], [.02, -.1, .76], [.08, .35, .94]], agiz: [.36, .6], goz: [-.08, -.18, .85] },
+  cekic: { k: [[-1.15, -.3, .4], [-.55, -.12, .5], [0, 0, .74], [.55, -.12, .5], [1.15, -.3, .4]], agiz: [.05, .36], goz: [0, 0, 1] }
+};
+KAFALAR.gaga = { ...KAFALAR.yuvarlak, goz: [-.3, -.04, .95] };
+KAFALAR.hortum = { ...KAFALAR.yuvarlak, agiz: [-.02, .58], goz: [-.12, -.12, .9] };
+const GOZ_YERI = {
+  1: [[.25, -.2, .42]],
+  2: [[-.02, -.25, .27], [.5, -.22, .25]],
+  3: [[-.25, -.1, .22], [.2, -.4, .25], [.63, -.08, .21]],
+  4: [[-.12, -.46, .2], [.32, -.48, .2], [-.03, -.02, .21], [.43, -.04, .21]],
+  5: [[-.5, -.03, .17], [-.2, -.38, .19], [.22, -.5, .2], [.58, -.25, .18], [.7, .1, .15]]
+};
+const CEKIC_GOZ = {
+  1: [[0, -.2, .36]], 2: [[-1.15, -.32, .3], [1.15, -.32, .3]], 3: [[-1.15, -.32, .28], [0, -.22, .27], [1.15, -.32, .28]],
+  4: [[-1.15, -.32, .28], [-.25, -.2, .2], [.25, -.2, .2], [1.15, -.32, .28]],
+  5: [[-1.15, -.32, .28], [-.5, -.2, .17], [0, -.28, .2], [.5, -.2, .17], [1.15, -.32, .28]]
+};
+const GAGALAR = {
+  kisa: [[.55, .05, .34], [1, .12, .24], [1.45, .24, .04]],
+  uzun: [[.55, .05, .26], [1.3, .15, .17], [2.1, .3, .1], [2.8, .48, .03]],
+  kasik: [[.55, .1, .24], [1.15, .2, .14], [1.75, .3, .16], [2.15, .38, .32], [2.4, .42, .3]],
+  tukan: [[.5, 0, .48], [1.1, 0, .5], [1.75, .18, .38], [2.2, .52, .1]],
+  ordek: [[.55, .15, .28], [1.1, .25, .2], [1.55, .28, .25], [1.75, .28, .22]]
+};
+const BASLIKLAR = ['yok', 'anten', 'boynuz', 'tek', 'dal', 'kulak', 'dusukkulak', 'yuvarlakkulak', 'ibik', 'sorguc'];
+
+function basKur(d, z, P, { L, S = L, R, tipler, yuz = false, alcak = false, sapOlasilik = .15 }) {
+  const tip = z.sec(tipler), K = KAFALAR[tip], ten = [], ustte = [];
+  if (!yuz) ten.push(tup(K.k.map(p => L(...p)), 5).c);
+
+  if (tip === 'hortum') {
+    const k = alcak ? [[.5, .2, .42], [1.15, .42, .32], [1.75, .1, .25], [1.85, -.55, .2], [1.5, -.85, .2]]
+                    : [[.5, .2, .42], [1.05, .5, .33], [1.3, 1.1, .25], [1.2, 1.7, .2], [1.55, 2, .2]];
+    const H = tup(k.map(p => L(...p)), 5);
+    if (!yuz) ten.push(H.c);
+    ustte.push(() => {
+      if (yuz) d.ten([H.c]);
+      for (let i = 3; i < 9; i++) d.cizgi(halkaHat(H, i / 10, .02).slice(2, 11), 1.9);
+    });
+  }
+  if (tip === 'gaga') {
+    const G = tup(GAGALAR[z.sec(Object.keys(GAGALAR))].map(p => L(...p)), 4);
+    ustte.push(() => {
+      d.ten([G.c], { renk: P.b });
+      d.cizgi([.12, .3, .5, .7, .9].map(t => G.nokta(t, .2)), 2.8);
+      const b = G.nokta(.22, -.45);
+      d.leke(elips(b[0], b[1], max(2, R * .05)), MUREKKEP);
+    });
+  }
+
+  // Gözler
+  const gozSay = z.sec([1, 2, 2, 2, 3, 3, 4, 5]), sapli = tip !== 'cekic' && z.o(sapOlasilik);
+  let gozler;
+  if (sapli) {
+    gozler = [];
+    for (let i = 0; i < gozSay; i++) {
+      const u = (i - (gozSay - 1) / 2) * .58, v = -1.5 - (i % 2 ? .35 : 0);
+      ten.push(tup([S(u * .35, -.35, .13), S(u * .75, -.95, .1), S(u, v, .1)], 4).c);
+      gozler.push([...S(u, v).slice(0, 2), S(0, 0, .28)[2]]);
+    }
+  } else {
+    const [gu, gv, go] = K.goz;
+    gozler = (tip === 'cekic' ? CEKIC_GOZ : GOZ_YERI)[gozSay].map(([u, v, r]) => { const p = L(u * go + gu, v * go + gv, r * go); return p; });
+  }
+  const stil = z.sec(['acik', 'acik', 'uykulu', 'saskin', 'kirpikli']), ba = z.s(-.5, .9);
+  const gozCiz = ([x, y, r0]) => {
+    const r = max(6, r0), e = elips(x, y, r);
+    d.leke(e, '#fff');
+    const px = x + cos(ba) * r * .26, py = y + sin(ba) * r * .26;
+    if (stil !== 'saskin') d.leke(elips(px, py, r * .62), P.b, .75);
+    d.leke(elips(px, py, r * (stil === 'saskin' ? .24 : .42)), MUREKKEP);
+    d.leke(elips(px - r * .16, py - r * .18, max(1.2, r * .13)), '#fff');
+    if (stil === 'uykulu') {
+      const kap = [];
+      for (let i = 0; i <= 12; i++) { const q = PI + PI * i / 12; kap.push([x + r * cos(q), y + r * sin(q)]); }
+      const kenar = [[x + r, y], [x + r * .4, y + r * .1], [x - r * .4, y + r * .1], [x - r, y]];
+      d.leke(kap.concat(kenar), P.a);
+      d.leke(kap.concat(kenar), MUREKKEP, .12);
+      d.cizgi(kenar, 3.4);
+    }
+    d.kontur(e, 3.2);
+    if (stil === 'kirpikli') [-2.1, -1.57, -1.04].forEach(q => d.cizgi([[x + r * cos(q), y + r * sin(q)], [x + r * 1.25 * cos(q), y + r * 1.25 * sin(q)], [x + r * 1.5 * cos(q + .1), y + r * 1.5 * sin(q + .1)]], 3));
+  };
+
+  // Ağız
+  const agizTip = z.sec(['gulum', 'gulum', 'duz', 'tekdis', 'o', 'dil', 'biyik']);
+  const agizCiz = () => {
+    const [mu, mv] = K.agiz, kav = agizTip === 'duz' ? .03 : .13, g = .27;
+    const hat = [-1, -.6, -.2, .2, .6, 1].map(q => L(mu + q * g, mv + kav * (1 - q * q)));
+    if (agizTip === 'o') { const p = L(mu, mv); d.leke(elips(p[0], p[1], R * .1, R * .13), MUREKKEP); return; }
+    if (agizTip === 'tekdis') { const k = sik([L(mu - .06, mv + kav), L(mu + .1, mv + kav), L(mu + .09, mv + kav + .16), L(mu - .05, mv + kav + .16)], 4, 4); d.leke(k, '#fff'); d.kontur(k, 2); }
+    if (agizTip === 'dil') { const T = tup([L(mu + .06, mv + kav, .09), L(mu + .09, mv + kav + .1, .1), L(mu + .1, mv + kav + .18, .08)], 3); d.leke(T.c, '#D9728A'); d.kontur(T.c, 2); }
+    d.cizgi(hat, 3.6);
+    if (agizTip === 'biyik') [1, -1].forEach(s => d.ten([tup([L(mu, mv - .1, .09), L(mu + s * .28, mv - .06, .1), L(mu + s * .55, mv - .2, .02)], 4).c], { renk: P.b, w: 3, tarak: .4 }));
+    if (tip === 'uzun') { const p = L(1.86, .22); d.leke(elips(p[0], p[1], R * .07, R * .05), MUREKKEP); }
+  };
+
+  // Boynuz, anten, kulak: kafadan önce çizilir, kökleri kafanın arkasında kalır
+  const susTip = sapli ? z.sec(['yok', 'dusukkulak']) : z.sec(BASLIKLAR);
+  const T = k => tup(k.map(p => S(...p)), 4), iki = is => [-1, 1].forEach(is);
+  const cizgiler = (t, liste) => liste.forEach(q => d.cizgi(halkaHat(t, q, .03), 2));
+  const arka = () => {
+    if (susTip === 'anten') {
+      const n = z.t(1, 3), eg = z.s(-.2, .4);
+      for (let i = 0; i < n; i++) {
+        const u = (i - (n - 1) / 2) * .5, uc = S(u * 2.5 + eg, -1.85);
+        d.ten([T([[u, -.5, .07], [u * 1.6, -1.2, .05], [u * 2.5 + eg, -1.85, .05]]).c], { w: 3.2, tarak: 0 });
+        d.ten([elips(uc[0], uc[1], S(0, 0, .18)[2])], { renk: P.b, w: 3.4 });
+      }
+    } else if (susTip === 'boynuz') iki(s => { const t = T([[s * .35, -.5, .24], [s * .78, -1.05, .17], [s * .68, -1.65, .03]]); d.ten([t.c], { renk: P.b }); cizgiler(t, [.35, .5, .65]); });
+    else if (susTip === 'tek') { const t = T([[.12, -.5, .22], [.28, -1.2, .14], [.42, -2, .02]]); d.ten([t.c], { renk: P.b }); cizgiler(t, [.3, .42, .54, .66, .78]); }
+    else if (susTip === 'dal') iki(s => d.ten([[[s * .3, -.5, .11], [s * .65, -1.15, .09], [s * .88, -1.75, .07], [s * .7, -2.3, .03]], [[s * .62, -1.1, .07], [s * 1.1, -1.35, .06], [s * 1.35, -1.75, .03]], [[s * .86, -1.65, .06], [s * 1.2, -1.95, .05], [s * 1.25, -2.3, .03]]].map(k => T(k).c), { renk: P.b, w: 3.6 }));
+    else if (susTip === 'kulak' || susTip === 'dusukkulak') iki(s => {
+      const k = susTip === 'kulak' ? [[s * .35, -.5, .2], [s * .48, -1.15, .27], [s * .56, -1.7, .2], [s * .6, -2.05, .04]] : [[s * .5, -.55, .2], [s * 1.05, -.6, .27], [s * 1.32, .1, .29], [s * 1.28, .7, .14]];
+      const t = T(k);
+      d.ten([t.c]);
+      d.leke(T(k.map(([u, v, r]) => [u, v, r * .5])).c, P.b, .7);
+    });
+    else if (susTip === 'yuvarlakkulak') iki(s => { const p = S(s * .66, -.68), r = S(0, 0, .4)[2]; d.ten([elips(p[0], p[1], r)]); d.leke(elips(p[0], p[1], r * .55), P.b, .75); });
+    else if (susTip === 'ibik') { const r = S(0, 0, .24)[2]; d.ten([-.55, -.22, .12, .44].map((u, i) => { const p = S(u, -.9 - (i === 1 || i === 2 ? .2 : 0)); return elips(p[0], p[1], r, r * 1.35); }).concat([T([[-.5, -.6, .22], [.4, -.6, .22]]).c]), { renk: P.b }); }
+    else if (susTip === 'sorguc') for (let i = 0; i < 4; i++) { const q = -.75 + i * .4; d.ten([T([[-.05, -.45, .05], [sin(q) * .75, -.45 - cos(q) * .75, .07], [sin(q) * 1.3, -.45 - cos(q) * 1.3, .16], [sin(q) * 1.55, -.45 - cos(q) * 1.55, .05]]).c], { renk: i % 2 ? P.a : P.b, w: 3.4 }); }
+  };
+
+  return {
+    ten, arka, goz: gozSay,
+    on() {
+      const y = L(K.agiz[0] - .52, K.agiz[1] - .06);
+      if (tip !== 'gaga') { d.leke(elips(y[0], y[1], R * .15, R * .11), '#D9583B', .38); agizCiz(); }
+      ustte.forEach(is => is());
+      gozler.forEach(gozCiz);
+    }
+  };
+}
+
+/* =====================================================================
+   5. GÖVDE PLANLARI
+   Ortak düzen: zemin y = 0, hayvan sağa bakar, birim yaklaşık piksel.
+   Her plan kendi bağlantı noktalarını gövde tüpünden (T.nokta) ya da
+   gövdenin içinde kaldığı belli olan sabit oranlardan alır.
+   ===================================================================== */
+const TUM_KAFALAR = ['yuvarlak', 'uzun', 'armut', 'cekic', 'gaga', 'hortum'];
+const YUZLER = ['yuvarlak', 'yuvarlak', 'gaga', 'hortum'];
+const SIRTLAR = ['yok', 'diken', 'plaka', 'yelken', 'yele'];
+
+const GOVDELER = {
+  uzunboyun(d, z, P) {
+    const W = z.s(115, 175), H = z.s(100, 200), r = z.s(50, 76), N = z.s(150, 290), e = z.s(-25, 50), y = -H - r;
+    const G = tup([[-W * .78, y, r * .6], [-W * .45, y, r * .93], [0, y + r * .04, r], [W * .45, y - r * .08, r * .93], [W * .75, y - r * .12, r * .62]]);
+    const B = tup([[W * .45, y - r * .1, r * .7], [W * .74, y - r * .3 - N * .3, r * .43], [W * .78 + e * .5, y - r * .2 - N * .68, r * .32], [W * .8 + e, y - r * .1 - N, r * .31]]);
+    const R = z.s(40, 54), tip = z.sec(['sutun', 'toynak', 'ince']), cift = z.sec([2, 2, 3]), bacaklar = [];
+    for (let i = 0; i < cift; i++) {
+      const x = -W * .58 + W * 1.1 * i / (cift - 1);
+      bacaklar.push({ kx: x + 20, ky: y + r * .15, ax: x + 34, uzak: true }, { kx: x, ky: y + r * .25, ax: x - 6 });
+    }
+    const ayak = bacakTakimi(d, z, P, bacaklar, tip, r * .42);
+    const bas = basKur(d, z, P, { L: cerceve(W * .8 + e + R * .15, y - r * .1 - N - R * .2, z.s(-.12, .2), R), R, tipler: TUM_KAFALAR });
+    const kuy = kuyruk(d, z, P, -W * .8, y - r * .15, PI + z.s(-.5, .5), z.s(75, 115), z.sec(KUYRUKLAR)), tipD = z.sec(DESENLER);
+    kuy.arka(); ayak.arka(); bas.arka();
+    sirtCiz(d, z, P, B, .25, .9, z.sec(['yok', 'yele', 'yele', 'diken', 'plaka']), 26);
+    d.ten([G.c, B.c, ...bas.ten, ...ayak.ten, ...kuy.ten], { kil: tipD === 'kil' ? 8 : 0, ustune: () => { desenCiz(d, z, G, tipD, P.b); desenCiz(d, z, B, tipD, P.b, .32, .8); } });
+    ayak.on(); bas.on();
+    return { goz: bas.goz, bacak: cift * 2 };
+  },
+
+  yuvarlak(d, z, P) {
+    const K = z.s(118, 160), ry = K * z.s(.82, 1.05), H = z.s(18, 95), y = -H - ry * .97;
+    const G = topak(0, y, K, ry), n = z.sec([2, 3, 4]), tip = H > 55 ? 'ince' : 'paytak', bacaklar = [];
+    for (let i = 0; i < n; i++) { const x = K * (-.42 + .84 * i / (n - 1)); bacaklar.push({ kx: x, ky: y + ry * .62, ax: x * 1.1 }); }
+    const ayak = bacakTakimi(d, z, P, bacaklar, tip, tip === 'ince' ? 28 : 32), g = K * .5;
+    const bas = basKur(d, z, P, { L: cerceve(K * .22, y - ry * .1, 0, K * .62), S: cerceve(0, y - ry + g * .55, 0, g), R: K * .62, tipler: YUZLER, yuz: true, alcak: true, sapOlasilik: .25 });
+    const kuy = kuyruk(d, z, P, -K * .85, y + ry * .1, PI + z.s(-.2, .5), z.s(65, 100), z.sec(KUYRUKLAR)), tipD = z.sec(DESENLER);
+    kuy.arka(); ayak.arka(); bas.arka();
+    d.ten([G.c, ...bas.ten, ...ayak.ten, ...kuy.ten], { kil: tipD === 'kil' ? 13 : 0, ustune() { desenCiz(d, z, G, tipD, P.b); d.leke(elips(K * .3, y, K * .62, ry * .56), P.a, .82); } });
+    ayak.on(); bas.on();
+    return { goz: bas.goz, bacak: n };
+  },
+
+  yilansi(d, z, P) {
+    const r = z.s(24, 36), tipD = z.sec(DESENLER), R = r * z.s(1.35, 1.7), sarmal = z.o(.45);
+    let bx, by, G, coklu = [], ayak = null;
+    if (sarmal) {
+      const y2 = -r - 3.2 * r;
+      coklu = [[r * 5, -r], [r * 4.1, -r * 2.6], [r * 3.1, y2]].map(([w, y]) => tup([[-w, y, r * .9], [0, y + 4, r], [w, y, r * .9]]));
+      const yk = z.s(110, 200);
+      G = tup([[r * .6, y2, r * .95], [r * 2.6, y2 - yk * .3, r * .9], [r * 1.5, y2 - yk * .68, r * .82], [r * 2.2, y2 - yk, r * .75]]);
+      bx = r * 2.2; by = y2 - yk;
+    } else {
+      const ge = z.s(18, 85), k = [];
+      for (let i = 0; i < 7; i++) { const q = max(4, r * min(1, .15 + i * .24)); k.push([-300 + i * 72, -q - (i % 2 ? ge : 0), q]); }
+      const yk = z.s(90, 210);
+      k.push([192, -r - yk * .32, r * .95], [170, -r - yk * .72, r * .85], [195, -r - yk, r * .78]);
+      G = tup(k); bx = 195; by = -r - yk;
+      if (z.o(.45)) ayak = bacakTakimi(d, z, P, [2, 4, 6].flatMap(i => [{ kx: -300 + i * 72 - 10, ky: -r, ax: -300 + i * 72 - 12 }]), 'paytak', 20);
+    }
+    const bas = basKur(d, z, P, { L: cerceve(bx + R * .2, by - R * .15, z.s(-.1, .2), R), R, tipler: TUM_KAFALAR, alcak: true });
+    const kuy = sarmal ? kuyruk(d, z, P, -r * 5, -r, PI + .15, r * 3, z.sec(['kalin', 'puskul', 'kivrik'])) : { ten: [], arka() {} };
+    const boya = T => ({ kil: tipD === 'kil' ? 7 : 0, ustune: () => desenCiz(d, z, T, tipD, P.b) });
+    kuy.arka(); d.ten(kuy.ten);
+    const ustSarim = coklu.pop();   // en üst sarım boyunla tek parça çizilir
+    coklu.forEach(T => d.ten([T.c], boya(T)));
+    bas.arka();
+    if (!sarmal) sirtCiz(d, z, P, G, .2, .85, z.sec(SIRTLAR), r * .9);
+    d.ten([...(ustSarim ? [ustSarim.c] : []), G.c, ...bas.ten, ...(ayak ? ayak.ten : [])],
+      { kil: tipD === 'kil' ? 7 : 0, ustune() { if (ustSarim) desenCiz(d, z, ustSarim, tipD, P.b); desenCiz(d, z, G, tipD, P.b, sarmal ? .3 : 0, sarmal ? .75 : .92); } });
+    if (ayak) ayak.on();
+    bas.on();
+    return { goz: bas.goz, bacak: ayak ? 3 : 0 };
+  },
+
+  kus(d, z, P) {
+    const W = z.s(98, 135), r = z.s(62, 94), H = z.s(65, 190), N = z.s(25, 190), y = -H - r;
+    const G = tup([[-W, y - r * .28, r * .25], [-W * .62, y - r * .15, r * .66], [0, y, r], [W * .5, y - r * .05, r * .92], [W * .85, y - r * .2, r * .52]]);
+    const son = [W * .98, y - r * .55 - N], R = z.s(38, 54);
+    const B = tup([[W * .6, y - r * .3, r * .5], [W * .98, y - r * .45 - N * .35, r * .34], [W * .84, y - r * .5 - N * .7, r * .28], [...son, r * .28]]);
+    const ayak = bacakTakimi(d, z, P, [{ kx: 22, ky: y + r * .5, ax: 36, uzak: true }, { kx: -14, ky: y + r * .6, ax: -8 }], 'ince', 40);
+    const bas = basKur(d, z, P, { L: cerceve(son[0] + R * .15, son[1] - R * .2, z.s(-.1, .15), R), R, tipler: ['gaga', 'gaga', 'gaga', 'hortum', 'uzun', 'yuvarlak'], sapOlasilik: .1 });
+    const kuy = kuyruk(d, z, P, -W * .88, y - r * .25, PI + z.s(0, .6), z.s(80, 125), z.sec(['yelpaze', 'yelpaze', 'puskul', 'kalin', 'yuzgec'])), tipD = z.sec(DESENLER);
+    kuy.arka(); ayak.arka(); bas.arka();
+    d.ten([G.c, B.c, ...bas.ten, ...kuy.ten], { kil: tipD === 'kil' ? 9 : 0, ustune: () => { desenCiz(d, z, G, tipD, P.b); desenCiz(d, z, B, tipD, P.b, .32, .8); } });
+    // Kanat omuzdan başlar; ya kapalı ya havada
+    const acik = z.o(.35);
+    const kanat = tup(acik ? [[W * .3, y - r * .1, r * .3], [-W * .05, y - r * .75, r * .42], [-W * .5, y - r * 1.55, r * .3], [-W * .85, y - r * 2.1, r * .06]]
+                           : [[W * .42, y - r * .12, r * .34], [0, y + r * .06, r * .48], [-W * .55, y + r * .02, r * .34], [-W * 1.02, y - r * .12, r * .06]]);
+    d.ten([kanat.c], { renk: P.b });
+    [.35, .5, .65, .78].forEach(t => d.cizgi([-.2, .2, .55, .85].map(q => kanat.nokta(t - q * .06, q)), 2.6));
+    bas.on();
+    return { goz: bas.goz, bacak: 2 };
+  },
+
+  cokbacakli(d, z, P) {
+    const W = z.s(175, 235), r = z.s(46, 74), H = z.s(28, 95), y = -H - r, n = z.t(3, 6);
+    const tip = H > 65 ? 'ince' : 'paytak', tipD = z.sec(DESENLER), bogum = z.o(.4);
+    const G = tup([[-W, y + r * .35, r * .5], [-W * .6, y + r * .1, r * .9], [0, y, r * 1.02], [W * .55, y + r * .08, r * .92], [W * .88, y + r * .1, r * .7]]);
+    const bacaklar = [];
+    for (let i = 0; i < n; i++) {
+      const p = G.nokta(.1 + .78 * i / (n - 1), .5), yel = (i - (n - 1) / 2) * 14;
+      bacaklar.push({ kx: p[0] + 16, ky: p[1], ax: p[0] + yel + 24, uzak: true }, { kx: p[0], ky: p[1], ax: p[0] + yel });
+    }
+    const ayak = bacakTakimi(d, z, P, bacaklar, tip, tip === 'ince' ? 26 : 23), R = r * z.s(.82, 1.05);
+    const bas = basKur(d, z, P, { L: cerceve(W * .95 + R * .25, y - R * .25, z.s(-.1, .1), R), R, tipler: ['yuvarlak', 'uzun', 'armut', 'cekic', 'gaga', 'hortum'], alcak: true, sapOlasilik: .25 });
+    const kuy = kuyruk(d, z, P, -W * .98, y + r * .3, PI + z.s(0, .6), z.s(60, 95), z.sec(KUYRUKLAR));
+    kuy.arka(); ayak.arka();
+    sirtCiz(d, z, P, G, .12, .85, z.sec(SIRTLAR), z.s(28, 48));
+    if (bogum) {
+      // Tırtıl: arkadan öne dizilen, birbirine giren boğumlar
+      d.ten([G.c, ...ayak.ten, ...kuy.ten]);
+      for (let i = 0; i < 6; i++) {
+        const t = .08 + i * .16, m = G.nokta(t, 0), q = G.r(t), T = topak(m[0], m[1], max(q * .78, W * .24), q * 1.06);
+        d.ten([T.c], { kil: tipD === 'kil' ? 8 : 0, ustune: () => desenCiz(d, z, T, tipD, P.b) });
+      }
+      bas.arka(); d.ten(bas.ten);
+    } else {
+      bas.arka();
+      d.ten([G.c, ...bas.ten, ...ayak.ten, ...kuy.ten], { kil: tipD === 'kil' ? 8 : 0, ustune: () => desenCiz(d, z, G, tipD, P.b) });
+      for (let i = 1; i < 7; i++) d.cizgi(halkaHat(G, i * .125, .025).slice(1, 9), 3);
+    }
+    ayak.on(); bas.on();
+    return { goz: bas.goz, bacak: n * 2 };
+  },
+
+  balik(d, z, P) {
+    const W = z.s(140, 215), r = z.s(68, 118), yuruyen = z.o(.5), H = yuruyen ? z.s(65, 115) : 40, y = -H - r;
+    const G = tup([[-W, y, r * .2], [-W * .6, y, r * .58], [-W * .1, y, r * .97], [W * .4, y, r], [W * .78, y + 4, r * .74], [W, y + 6, r * .42]]);
+    const ayak = yuruyen ? bacakTakimi(d, z, P, [{ kx: 30, ky: y + r * .6, ax: 48, uzak: true }, { kx: -20, ky: y + r * .6, ax: -14 }], 'ince', 42) : null;
+    const g = r * .5, tipD = z.sec(['pul', 'pul', 'benek', 'gozenek', 'halka', 'boyuna', 'kareli', 'duz']);
+    const bas = basKur(d, z, P, { L: cerceve(W * .56, y - r * .08, 0, r * .56), S: cerceve(W * .4, y - r + g * .55, 0, g), R: r * .56, tipler: YUZLER, yuz: true, alcak: true, sapOlasilik: .2 });
+    const kuy = kuyruk(d, z, P, -W * .93, y, PI + z.s(-.12, .12), z.s(95, 140), z.sec(['yuzgec', 'yuzgec', 'yuzgec', 'yelpaze']));
+    kuy.arka(); if (ayak) ayak.arka();
+    sirtCiz(d, z, P, G, .2, .62, z.sec(['yelken', 'yelken', 'diken', 'plaka']), r * z.s(.35, .8));
+    bas.arka();
+    d.ten([G.c, ...bas.ten], { ustune() { desenCiz(d, z, G, tipD, P.b); d.leke(elips(W * .66, y, W * .4, r * 1.05), P.a, .85); } });
+    d.cizgi([[W * .3, y - r * .72], [W * .2, y - r * .3], [W * .2, y + r * .25], [W * .3, y + r * .7]], 4);
+    const F = tup([[W * .16, y + r * .22, r * .1], [-W * .06, y + r * .36, r * .22], [-W * .3, y + r * .62, r * .17], [-W * .42, y + r * .74, r * .03]]);
+    d.ten([F.c], { renk: P.b });
+    [-.4, .1, .5].forEach(q => d.cizgi([.3, .55, .8].map(t => F.nokta(t, q)), 2.2));
+    bas.on();
+    return { goz: bas.goz, bacak: yuruyen ? 2 : 0, yuzer: !yuruyen };
+  },
+
+  kabuklu(d, z, P) {
+    const W = z.s(135, 175), K = z.s(82, 118), N = z.s(20, 110), R = z.s(38, 50), cx = -W * .15;
+    const G = tup([[-W * 1.25, -7, 4], [-W * .75, -20, 18], [0, -28, 27], [W * .6, -31, 30], [W * .95, -66, 28], [W, -105 - N, 24]]);
+    const bas = basKur(d, z, P, { L: cerceve(W + R * .2, -110 - N - R * .2, z.s(-.1, .15), R), R, tipler: ['yuvarlak', 'armut', 'uzun', 'gaga', 'hortum'], alcak: true, sapOlasilik: .6 });
+    const tur = z.sec(['sarmal', 'kule', 'kubbe']), tipD = z.sec(['duz', 'benek', 'gozenek', 'halka', 'boyuna', 'kareli']);
+    bas.arka();
+    if (tur === 'sarmal') {
+      const T = topak(cx, -34 - K * .82, K, K * .95), sp = [];
+      d.ten([T.c], { renk: P.b, ustune: () => desenCiz(d, z, T, tipD === 'boyuna' ? 'benek' : tipD, P.a) });
+      for (let i = 0; i <= 90; i++) { const q = i / 90, a = .9 - q * 2 * PI * 2.4, m = K * (.95 - .88 * q); sp.push([cx + 4 + m * cos(a), -34 - K * .82 + m * .95 * sin(a)]); }
+      d.cizgi(sp, 5.5);
+    } else if (tur === 'kule') {
+      const T = tup([[cx + K * .1, -26 - K * .5, K * .74], [cx - K * .2, -26 - K * 1.2, K * .58], [cx - K * .5, -26 - K * 1.85, K * .36], [cx - K * .8, -26 - K * 2.5, K * .04]]);
+      d.ten([T.c], { renk: P.b, ustune: () => desenCiz(d, z, T, tipD === 'halka' ? 'benek' : tipD, P.a) });
+      [.12, .3, .47, .62, .75, .87].forEach(t => d.cizgi(halkaHat(T, t, -.05), 4));
+    } else {
+      const c = [];
+      for (let i = 0; i <= 40; i++) { const a = PI + PI * i / 40; c.push([cx + K * 1.25 * cos(a), -30 + K * 1.15 * sin(a), K * .7]); }
+      c.push([cx + K * 1.2, -12, K * .7], [cx - K * 1.2, -12, K * .7]);
+      const Y = (q, h) => [cx + K * 1.25 * q, -30 - K * 1.15 * h], T = topak(cx, -30, K * 1.25, K * 1.15);
+      d.ten([sik(c, K * .7)], { renk: P.b, ustune: () => desenCiz(d, z, T, tipD, P.a) });
+      [[[-.95, .22], [-.5, .32], [0, .35], [.5, .32], [.95, .22]], [[-.72, .62], [-.35, .7], [0, .72], [.35, .7], [.72, .62]], [[-.3, .34], [-.24, .52], [-.2, .7]], [[.3, .34], [.24, .52], [.2, .7]], [[0, .73], [.02, .86], [0, .98]], [[-.62, .02], [-.6, .16], [-.57, .3]], [[.62, .02], [.6, .16], [.57, .3]], [[0, .02], [.02, .18], [0, .34]]].forEach(k => d.cizgi(k.map(p => Y(...p)), 4));
+    }
+    d.ten([G.c, ...bas.ten]);
+    bas.on();
+    return { goz: bas.goz, bacak: 0 };
+  },
+
+  canli(d, z, P) {   // çan gövdeli, kollu
+    const K = z.s(105, 150), H = z.s(140, 240), y = -H, n = z.t(5, 9), kh = z.s(.8, 1.15), tipD = z.sec(DESENLER.filter(t => t !== 'kil'));
+    const c = [], dilim = z.t(5, 8);
+    for (let i = 0; i <= 44; i++) { const a = PI + PI * i / 44; c.push([K * cos(a), y + K * kh * sin(a), K * .7]); }
+    for (let i = 1; i < 44; i++) { const q = i / 44; c.push([K * (1 - 2 * q), y + 4 + 15 * abs(sin(q * PI * dilim)), K * .4]); }
+    const kalin = z.s(6, 12), g = K * .5;
+    const bas = basKur(d, z, P, { L: cerceve(K * .14, y - K * kh * .4, 0, K * .52), S: cerceve(0, y - K * kh + g * .55, 0, g), R: K * .52, tipler: ['yuvarlak', 'yuvarlak', 'gaga'], yuz: true, sapOlasilik: .15 });
+    for (let i = 0; i < n; i++) {
+      const x = K * (-.78 + 1.56 * i / (n - 1)), s = i % 2 ? 1 : -1, b = H * z.s(.6, 1), sa = z.s(10, 26) * s, k = kalin * (i % 2 ? 1 : 1.5);
+      d.ten([tup([[x, y - 12, k * 1.3], [x + sa, y + b * .3, k], [x - sa, y + b * .62, k * .75], [x + sa * .8, y + b * .97, 2]]).c], { renk: i % 2 ? P.b : P.a, w: 3.6, tarak: .5 });
+    }
+    bas.arka();
+    const T = topak(0, y - K * kh * .32, K * 1.02, K * kh * .72);
+    d.ten([duzenle(c), ...bas.ten], { ustune() { desenCiz(d, z, T, tipD, P.b); d.leke(elips(K * .2, y - K * kh * .36, K * .56, K * kh * .42), P.a, .85); } });
+    bas.on();
+    return { goz: bas.goz, bacak: n, yuzer: true };
+  },
+
+  dikduran(d, z, P) {
+    const r = z.s(70, 102), h = z.s(140, 235), H = z.s(16, 42), y = -H - r * .92, R = r * z.s(.66, .85), om = y - h * .58;
+    const G = tup([[0, y, r * .97], [4, y - h * .32, r], [2, y - h * .66, r * .76], [0, y - h, r * .56]]);
+    const ayak = bacakTakimi(d, z, P, [{ kx: -r * .45, ky: y + r * .55, ax: -r * .5 }, { kx: r * .4, ky: y + r * .55, ax: r * .42 }], 'paytak', 34);
+    const bas = basKur(d, z, P, { L: cerceve(4, y - h - R * .25, z.s(-.1, .1), R), R, tipler: TUM_KAFALAR });
+    const poz = z.sec(['sarkik', 'belde', 'havada', 'selam']), kollar = [];
+    [-1, 1].forEach(s => {
+      const p = poz === 'selam' ? (s > 0 ? 'havada' : 'sarkik') : poz;
+      const k = { sarkik: [[1.18, .26], [1.22, .56]], belde: [[1.62, .22], [1.08, .44]], havada: [[1.3, -.02], [1.6, -.34]] }[p];
+      const uc = [s * r * k[1][0], om + h * k[1][1]], dir = [s * r * k[0][0], om + h * k[0][1]];
+      kollar.push(tup([[s * r * .5, om, 17], [...dir, 12], [...uc, 10]]).c);
+      const a = atan2(uc[1] - dir[1], uc[0] - dir[0]);
+      [-.6, 0, .6].forEach(q => kollar.push(tup([[...uc, 7], [uc[0] + 13 * cos(a + q), uc[1] + 13 * sin(a + q), 6], [uc[0] + 25 * cos(a + q), uc[1] + 25 * sin(a + q), 4]], 4).c));
+    });
+    const kuy = kuyruk(d, z, P, -r * .7, y + r * .3, PI + z.s(0, .5), z.s(80, 115), z.sec(KUYRUKLAR)), tipD = z.sec(DESENLER);
+    kuy.arka(); bas.arka();
+    d.ten([G.c, ...bas.ten, ...ayak.ten, ...kollar, ...kuy.ten], { kil: tipD === 'kil' ? 10 : 0, ustune() { desenCiz(d, z, G, tipD, P.b); d.leke(elips(5, y - h * .12, r * .6, r * .85), KAGIT, .72); } });
+    ayak.on(); bas.on();
+    return { goz: bas.goz, bacak: 2 };
+  }
+};
+
+/* =====================================================================
+   6. HAYVAN: saf işlev. Aynı tohum, aynı çıktı
+   ===================================================================== */
+// z: zemin, a: ana boya, b: ikinci boya
+const PALETLER = [
+  { z: '#F4D3C8', a: '#5E9C94', b: '#E0A32E' }, { z: '#C6DFE8', a: '#E08A5B', b: '#9C4456' },
+  { z: '#F3DF93', a: '#8F80BD', b: '#D9583B' }, { z: '#CFE2BC', a: '#DB7C92', b: '#3F7F8C' },
+  { z: '#D8D0EC', a: '#DDAE40', b: '#3E8A6B' }, { z: '#F3C6A3', a: '#6490BF', b: '#C24F44' },
+  { z: '#BFE0D1', a: '#CB7148', b: '#F0C04A' }, { z: '#F1C2CE', a: '#86A54E', b: '#6F529A' }
+];
+
+function zeminCiz(d, z, k, yuzer) {
+  const en = k[2] - k[0], m = (k[0] + k[2]) / 2;
+  if (yuzer) {
+    for (let i = 0; i < 7; i++) {
+      const s = i % 2 ? 1 : -1, x = m + s * en * z.s(.3, .56), y = z.s(k[1] + 60, 10), b = z.s(18, 34);
+      d.cizgi([[x - b, y], [x - b * .5, y - 6], [x, y], [x + b * .5, y + 6], [x + b, y]], 2.6);
+    }
+    for (let i = 0; i < 5; i++) d.kontur(elips(k[2] + z.s(-10, 26), z.s(k[1], k[1] + 130), z.s(4, 10)), 2.4);
+    return;
+  }
+  d.leke(elips(m, 5, en * .5, 13), MUREKKEP, .16);
+  for (let i = 0; i < 11; i++) {
+    const x = m + en * z.s(-.5, .5), y = z.s(1, 20), b = z.s(22, 75) * (1 - y / 45);
+    d.cizgi([[x - b, y], [x - b * .3, y + 1.5], [x + b * .3, y - 1], [x + b, y + .5]], 2.6);
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = m + (i % 2 ? 1 : -1) * en * z.s(.3, .53);
+    [-1, 0, 1].forEach(s => d.cizgi([[x + s * 3, 6], [x + s * 6, -6], [x + s * z.s(9, 14), -z.s(13, 23)]], 2.8));
+  }
+}
+
+/** tohum: metin. ayar.govde: plan adı (galeri/sınama), ayar.ek: aynı sayfada iki kez çizilecekse id eki */
+function hayvanCiz(tohum, ayar = {}) {
+  const secim = zarAt(tohum + ':secim');
+  const cekilen = secim.sec(Object.keys(GOVDELER)), P = secim.sec(PALETLER), ters = secim.o(.5);
+  const govde = ayar.govde || cekilen;
+  const d = defter(tohum, P, 'h' + karma(tohum + govde).toString(36) + (ayar.ek || ''));
+  const bilgi = GOVDELER[govde](d, zarAt(tohum + ':' + govde), P);
+  const cisim = d.kapsa();
+  d.arkaya(() => zeminCiz(d, zarAt(tohum + ':zemin'), cisim, bilgi.yuzer));
+  return { govde, renk: P, ters, goz: bilgi.goz, bacak: bilgi.bacak, yuzer: !!bilgi.yuzer, cisim, kutu: d.kapsa(), ...d.bitir() };
+}
+
+// Kutuyu (x, y, en, boy) alanına, tabana oturtarak sığdırır
+function yerlestir([x0, y0, x1, y1], ters, x, y, en, boy, enCok = 1.5, ortala = false) {
+  const s = min(en / (x1 - x0), boy / (y1 - y0), enCok), sx = ters ? -s : s;
+  const ty = ortala ? y + boy / 2 - s * (y0 + y1) / 2 : y + boy - s * y1;
+  return { s, t: `translate(${(x + en / 2 - sx * (x0 + x1) / 2).toFixed(2)} ${ty.toFixed(2)}) scale(${sx.toFixed(4)} ${s.toFixed(4)})` };
+}
+
+/* =====================================================================
+   7. LEVHA: tek, bağımsız SVG
+   ===================================================================== */
+const kacis = m => String(m).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// Yazı genişliği kestirimi (em). Ölçüm yapmaz, bilerek biraz geniş tutar
+const genislik = (m, punto) => [...m].reduce((t, c) => t + (/[iıljtfrI.,;:'’!|() -]/.test(c) ? .33 : /[mwMW@—]/.test(c) ? .9 : /[A-ZÇĞİÖŞÜ0-9]/.test(c) ? .72 : /[a-zçğöşü]/.test(c) ? .54 : 1), 0) * punto;
+function satirla(metin, en, punto) {
+  const s = [];
+  let satir = '';
+  for (let k of metin.split(/\s+/)) {
+    if (satir && genislik(satir + ' ' + k, punto) > en) { s.push(satir); satir = ''; }
+    while (genislik(k, punto) > en) {           // tek başına sığmayan sözcük
+      let n = k.length - 1;
+      while (n > 1 && genislik(k.slice(0, n) + '-', punto) > en) n--;
+      s.push(k.slice(0, n) + '-'); k = k.slice(n);
+    }
+    satir = satir ? satir + ' ' + k : k;
+  }
+  if (satir) s.push(satir);
+  return s;
+}
+const puntoBul = (m, en, buyuk, kucuk) => { let p = buyuk; while (p > kucuk && genislik(m, p) > en) p--; return p; };
+
+// Taban y = 0. boy: çizimdeki yükseklik, cm: gerçek yükseklik; hayvanın boyu bu orandan hesaplanır
+const OLCEKLER = [
+  { ad: 'çay kaşığı', cm: 14, boy: 130, en: 32, ic: '<ellipse cx="16" cy="-108" rx="15" ry="21"/><path d="M13 -88L11 -4Q16 2 21 -4L19 -88Z"/><path d="M8 -112Q10 -122 17 -123" fill="none"/>' },
+  { ad: 'çay bardağı', cm: 9, boy: 96, en: 56, ic: '<path d="M4 -96C4 -72 18 -64 17 -48C16 -32 6 -26 10 -4H46C50 -26 40 -32 39 -48C38 -64 52 -72 52 -96Z"/><path d="M7 -78C12 -64 18 -60 17 -48C16 -32 6 -26 10 -4H46C50 -26 40 -32 39 -48C38 -60 44 -64 49 -78Z" fill="#C24F44"/><path d="M0 -1H56" />' },
+  { ad: 'ataş', cm: 3, boy: 74, en: 36, ic: '<path d="M6 -20V-60A12 12 0 0 1 30 -60V-14A9 9 0 0 1 12 -14V-54A6 6 0 0 1 24 -54V-22" fill="none" stroke-width="4"/>' },
+  { ad: 'kapı', cm: 200, boy: 150, en: 66, ic: '<path d="M2 0V-150H64V0Z"/><path d="M13 -138H53V-86H13ZM13 -70H53V-12H13Z"/><circle cx="57" cy="-77" r="3"/>' }
+];
+function olcekCiz(tohum, h, x, y, en) {
+  const z = zarAt(tohum + ':olcek'), o = z.sec(OLCEKLER);
+  const yer = yerlestir(h.cisim, h.ters, x + o.en + 14, y - 165, en - o.en - 14, 165, z.s(.22, .5));
+  const cm = max(1, round((h.cisim[3] - h.cisim[1]) * yer.s / o.boy * o.cm));
+  return {
+    nesne: o.ad, cm,
+    ic: `<g transform="translate(${x} ${y})" fill="${KAGIT}" stroke="${MUREKKEP}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${o.ic}</g>` +
+        `<path transform="${yer.t}" d="${h.siluet}" fill="${MUREKKEP}"/><path d="M${x} ${y + 3}H${x + en}" stroke="${MUREKKEP}" stroke-width="2.4"/>`
+  };
+}
+
+/** metin: { levhaNo, latince, yakistirma, yasam, beslenme, davranis }. Hepsi düz metin; satır kırma burada yapılır */
+function levhaCiz(ad, metin) {
+  const tohum = tohumYap(ad), h = hayvanCiz(tohum, { ek: 'L' }), z = zarAt(tohum + ':levha');
+  const SOL = 40, SAG = 760, b = [];
+  const yazi = (m, x, y, p, ek = '') => b.push(`<text x="${x}" y="${y.toFixed(1)}" font-size="${p}" ${ek}>${kacis(m)}</text>`);
+
+  yazi('Levha ' + metin.levhaNo, SOL, 62, 28, `fill="${MUHUR}" font-weight="700"`);
+  const etiket = '“' + adiYaz(ad) + '” adından';
+  yazi(etiket, SAG, 62, puntoBul(etiket, 500, 28, 20), 'text-anchor="end"');
+
+  // Renkli zemin düz baskı bloğu gibi: kenarı hafif oynak, çerçevesi kaymış
+  const koseler = sik([[SOL, 84], [SAG, 84], [SAG, 684], [SOL, 684]], 1, 40).map(p => (p[0] + z.s(-2, 2)).toFixed(1) + ' ' + (p[1] + z.s(-2, 2)).toFixed(1));
+  b.push(`<path d="M${koseler.join('L')}Z" fill="${h.renk.z}"/><rect x="46" y="90" width="708" height="588" fill="none" stroke="${MUREKKEP}" stroke-width="1.8"/>`);
+  b.push(`<g transform="${yerlestir(h.kutu, h.ters, 76, 116, 648, 536, 1.5, h.yuzer).t}">${h.ic}</g>`);
+
+  let y = 684;
+  const lp = puntoBul(metin.latince, 720, 64, 44);
+  satirla(metin.latince, 720, lp).forEach((s, i) => { y += i ? lp * 1.05 : lp + 6; yazi(s, SOL, y, lp, 'font-style="italic" font-weight="700"'); });
+  y += 6;
+  satirla(metin.yakistirma, 720, 34).forEach(s => { y += 41; yazi(s, SOL, y, 34); });
+  y += 24;
+  b.push(`<path d="M${SOL} ${y}H${SAG}" stroke="${MUREKKEP}" stroke-width="2.4"/>`);
+
+  const ust = y;
+  y += 8;
+  [['Yaşam alanı', metin.yasam], ['Beslenme', metin.beslenme], ['Davranış', metin.davranis]].forEach(([bas, govde]) => {
+    y += 34; yazi(bas, SOL, y, 25, `fill="${MUHUR}" font-weight="700"`);
+    satirla(govde, 460, 29).forEach(s => { y += 36; yazi(s, SOL, y, 29); });
+    y += 12;
+  });
+
+  const o = olcekCiz(tohum, h, 540, ust + 200, 220);
+  b.push(o.ic);
+  let oy = ust + 212;
+  satirla(`Boyu ${o.cm} cm, yanındaki ${o.nesne}`, 220, 25).forEach(s => { oy += 32; yazi(s, 540, oy, 25); });
+
+  const boy = ceil(max(y, oy, 1150) + 28);
+  const anlatim = `${metin.latince}, ${metin.yakistirma}. ${h.goz} gözlü hayali bir hayvan. Yaşam alanı: ${metin.yasam}. Beslenme: ${metin.beslenme}. Davranış: ${metin.davranis} Boyu ${o.cm} santimetre.`;
+  return {
+    en: 800, boy, hayvan: h,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 ${boy}" width="800" height="${boy}" role="img" aria-label="${kacis(anlatim)}"><rect width="800" height="${boy}" fill="${KAGIT}"/><g font-family="${YAZI}" fill="${MUREKKEP}">${b.join('')}</g></svg>`
+  };
+}
+
+/* =====================================================================
+   8. METİN: her alan kendi zarını atar, seçimler birbirine bağlı değildir
+   ===================================================================== */
+const METINLER = {
+  latinceSifatlar: [
+    "sonradangelirus",
+    "gecerkenugrarus",
+    "terliksaklarus",
+    "pazarseverus",
+    "birazdancikarus",
+    "komsuensis",
+    "hosgeldinus",
+    "hirkasizcikmazus",
+    "ikincicayus",
+    "kumandabulurus",
+    "balkonensis",
+    "pencerekenarius",
+    "merdivensayarus",
+    "yoldayimus",
+    "gelmiskenus",
+    "sekerlemensis",
+    "corbaseverus",
+    "usulcagelirus",
+    "radyodinlerus",
+    "ekmekarasius",
+    "simitkoklarus",
+    "ruzgarseverus",
+    "bulutsayarus",
+    "tatilbeklerus",
+    "anahtarsaklarus",
+    "selamverirus",
+    "mandalensis",
+    "yorganaltius",
+    "islikcalarus",
+    "fincantasirus"
+  ],
+  turkceAdSifatlari: [
+    "Randevulu",
+    "Misafirperver",
+    "Mevsimlik",
+    "Törensever",
+    "Akşamüstü",
+    "Bayramlık",
+    "Yatılı",
+    "Tasdikli",
+    "Nöbetçi",
+    "Selamlı",
+    "Gündüzlü",
+    "Demli",
+    "İmzalı",
+    "Vekil",
+    "Fahri",
+    "Emanet",
+    "Daimî",
+    "Meraklı",
+    "Davetli",
+    "Kadrolu",
+    "Mırıldanan",
+    "Öğlenci",
+    "Neşeli",
+    "Rezervasyonlu"
+  ],
+  turkceAdHayvanlari: [
+    "eşikgezeri",
+    "dolapaçan",
+    "çaydanlıkçıl",
+    "kırıntıcıl",
+    "battaniyegiren",
+    "halıdalan",
+    "çekmecegil",
+    "perdearalayan",
+    "minderkonan",
+    "sofrabekler",
+    "yastıkdelen",
+    "saksıdibigil",
+    "düğmebulan",
+    "kilimsüzen",
+    "koridorbaz",
+    "masaaltıgil"
+  ],
+  yasamAlani: [
+    "Kapı eşikleri ve ne içeri ne dışarı sayılan yerler",
+    "Buzdolabı ışığının yettiği bölge",
+    "Asansörde iki kat arasındaki sessizlik",
+    "Yalnızca misafire açılan salonlar",
+    "İçi poşet dolu poşetler",
+    "Otobüs duraklarının rüzgâr almayan yarısı",
+    "Çamaşır makinesinin arkasındaki nemli kuşak",
+    "Düğün salonlarında piste en uzak masa",
+    "Kışlıkların kaldırıldığı bavullar",
+    "Apartman panosunda yönetici duyurularının altı",
+    "Kanepe araları, bozuk para yatakları",
+    "Kargo şubelerinin “adreste yoktu” rafı",
+    "Yazlık siteler, eylülden sonra",
+    "Bekleme odaları, eski dergi sehpası çevresi",
+    "Dikiş kutusuna dönüşmüş bisküvi kutuları",
+    "Balkonda “bir gün lazım olur” yığınları",
+    "Kullanım kılavuzlarının hiç açılmamış sayfaları",
+    "Piknik örtüsünün taş konan köşesi",
+    "Toplantı odaları, herkes çıktıktan sonra",
+    "Pazar tezgâhlarının altı, akşam indirimi kuşağı",
+    "Vapurların çay ocağına yakın tarafı",
+    "Nevresimin yorganın ulaşamadığı köşesi",
+    "Bakkal terazisinin arkası, veresiye defterinin yanı",
+    "Ilıman iklimler ve kalorifer peteği üstleri"
+  ],
+  beslenme: [
+    "Başkasının tabağındaki patates",
+    "Çayın yanında kendiliğinden gelen bisküvi",
+    "Tencerenin dibi, tercihen gece yarısı",
+    "Ekmeğin fırından eve gelirken eksilen ucu",
+    "Soğumuş tost, mevsiminde karpuz",
+    "Menemen ve soğanı hakkındaki tartışmalar",
+    "Geçen bayramdan kalma şeker",
+    "“Bir tadına bakayım” yoluyla elde edilen lokmalar",
+    "Reçel ve kavanoz açılırken çıkan ses",
+    "Tabakta nezaketen bırakılmış son börek",
+    "Komşudan gelen kek; tabağı boş iade etmez",
+    "Simitten masaya dökülen susamlar",
+    "Altın günü ikramları, kısır ağırlıklı",
+    "Pilav, yanında pilav",
+    "Tarifinde “aldığı kadar un” yazan hamur işleri",
+    "Karışık kuruyemişte en sona kalan leblebi",
+    "Turşu suyu ve az miktarda ay ışığı",
+    "Dondurma kabından çıkan donmuş dolma",
+    "Demli çay, açık çay, unutulmuş çay",
+    "Mangal yanana kadar yenen domates ve peynir",
+    "Öğlen yağmur suyu, akşam mercimek çorbası",
+    "Daha şehirden çıkmadan açılan yol sandviçi",
+    "Kahve telvesi ve üç vakte kadar gelecek haberler",
+    "Kek kalıbının kenarında kalan kısım"
+  ],
+  davranis: [
+    "Tehlike anında hareketsiz kalır, tehlike geçince de bir süre böyle devam eder.",
+    "Pazartesi günleri gözlemlenememiştir; salı günü bu konuda açıklama yapmaz.",
+    "“Kalkalım artık” denildikten sonra ortalama kırk dakika daha kalır.",
+    "Dostluk kurmak istediği canlıya bir adet kavanoz kapağı hediye eder.",
+    "Göç mevsiminde yola çıkar, ocağın kapalı olduğundan emin olmak için bir kez geri döner.",
+    "Kayıp çorap tekleriyle ilgisi araştırılmış, dosya delil yetersizliğinden kapanmıştır.",
+    "Yağmuru önceden sezer, bunu yağmur başladıktan sonra bildirir.",
+    "Sürü hâlinde karar alır; nerede yemek yeneceği henüz belirlenememiştir.",
+    "Çalan telefonu ilgiyle dinler, sustuktan sonra arayanı merak eder.",
+    "Kış uykusuna ekimde hazırlanmaya başlar, nisanda hazırdır.",
+    "Bölgesini, sandalyenin üzerine hırka bırakarak işaretler.",
+    "Dolunayda evdeki makası daha güvenli bir yere kaldırır; makas bir daha görülmez.",
+    "Gözlemlendiğini fark edince önemli bir işle meşgulmüş gibi yapar.",
+    "Araştırma ekibine iki kez çay ikram etmiş, üçüncüsünü sormadan doldurmuştur.",
+    "Bilinen tek fotoğrafında kadrajdan yeni çıkmıştır.",
+    "Tanıdıklarına selam verir, tanımadıklarına da ayıp olmasın diye verir.",
+    "Dar alanda karşılaşıldığında havaların durumu hakkında kısa bilgi verir.",
+    "Yuvasını her bahar baştan düzenler ve koltuğu sonunda eski yerine koyar.",
+    "Boş karton kutuları, sağlam oldukları gerekçesiyle koruma altına alır.",
+    "Gün batımını sonuna kadar izler ve emeği geçenlere teşekkür eder.",
+    "Doğal düşmanı yoktur; elektrikli süpürgeyle ilişkileri mesafelidir.",
+    "Sesini taklit eden bilim insanlarını sabırla dinler, telaffuzlarını düzeltir.",
+    "Yılda bir kez, bilinmeyen bir nedenle ütü masasının çevresinde toplanır.",
+    "Rüzgârın çarptığı kapıya “kim o?” diye seslendiği kaydedilmiştir.",
+    "Markete tek bir şey için gider, on bir parçayla ve o şey olmadan döner.",
+    "Esnemenin bulaşıcı olduğunu keşfeden ilk türdür, bulgularını hâlâ paylaşmaktadır.",
+    "Gece duyulan tıkırtıların yarısından sorumludur, öteki yarısını kendisi de merak eder.",
+    "Bulmacanın son kelimesini gelecek kuşaklara bırakır.",
+    "Doğaya salındığında teşekkür etmiş, akşam yemeğine geri dönmüştür.",
+    "İki ayrı gözlemciye aynı fıkrayı anlatmış, ikisinde de en çok kendisi gülmüştür."
+  ]
+};
+
+const LATIN = { ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th' };
+const latinlestir = ad => tohumYap(ad).normalize('NFD').replace(/[^a-z]/g, c => LATIN[c] || '');
+// Deniz: Denizus, Çağla: Caglavius, Baran: Baranius, Enes: Enesius, Yunus: Yunus
+function cinsAdi(ad) {
+  const kok = latinlestir(ad) || 'anonim';
+  const ek = /us$/.test(kok) ? '' : /[aeiou]$/.test(kok) ? 'vius' : /(s|an)$/.test(kok) ? 'ius' : 'us';
+  return kok[0].toUpperCase() + kok.slice(1) + ek;
+}
+function metinYap(ad) {
+  const tohum = tohumYap(ad), sec = alan => zarAt(tohum + ':' + alan).sec(METINLER[alan]);
+  return {
+    levhaNo: 1 + karma(tohum + ':no') % 999,
+    latince: cinsAdi(ad) + ' ' + sec('latinceSifatlar'),
+    yakistirma: sec('turkceAdSifatlari') + ' ' + sec('turkceAdHayvanlari'),
+    yasam: sec('yasamAlani'),
+    beslenme: sec('beslenme'),
+    davranis: sec('davranis')
+  };
+}
+
+/* =====================================================================
+   9. SAYFA
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+let sonLevha = null, sonAd = '';
+
+$('form').addEventListener('submit', o => {
+  o.preventDefault();
+  const ad = adiDuzelt($('ad').value);
+  const uygun = /\p{L}/u.test(ad);
+  $('ad').setAttribute('aria-invalid', String(!uygun));
+  if (!uygun) { $('durum').textContent = ad ? 'Adında en az bir harf olsun.' : 'Önce bir ad yaz.'; $('ad').focus(); return; }
+  sonAd = ad;
+  sonLevha = levhaCiz(ad, metinYap(ad));
+  $('levha').innerHTML = sonLevha.svg;
+  $('aksiyon').hidden = false;
+  $('durum').textContent = adiYaz(ad) + ' için levha hazır.';
+  if (matchMedia('(pointer: coarse)').matches) $('ad').blur();   // telefonda klavye levhayı örtmesin
+  $('levha').scrollIntoView({ block: 'nearest' });
+});
+$('baska').addEventListener('click', () => {
+  $('ad').value = '';
+  $('ad').focus();
+  $('ad').scrollIntoView({ block: 'center' });
+});
+$('indir').addEventListener('click', () => {
+  if (!sonLevha) return;
+  const { svg, en, boy } = sonLevha, ad = sonAd;
+  const hata = () => { $('durum').textContent = 'Görsel hazırlanamadı. Bir daha dene.'; };
+  const adres = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })), resim = new Image();
+  resim.onerror = () => { URL.revokeObjectURL(adres); hata(); };
+  resim.onload = () => {
+    const t = document.createElement('canvas');
+    const kat = 2000 / max(en, boy);   // uzun kenar 2000 px
+    t.width = round(en * kat); t.height = round(boy * kat);
+    t.getContext('2d').drawImage(resim, 0, 0, t.width, t.height);
+    URL.revokeObjectURL(adres);
+    t.toBlob(b => {
+      if (!b) return hata();
+      const a = document.createElement('a'), u = URL.createObjectURL(b);
+      a.href = u;
+      a.download = 'yeni-tur-' + (tohumYap(ad).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'levha') + '.png';
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 5000);
+      $('durum').textContent = 'Görsel indirildi.';
+    }, 'image/png');
+  };
+  resim.src = adres;
+});
+
+</script>
+</body>
+</html>
